@@ -19,8 +19,12 @@ DEFAULTS = {
     "TIMEZONE": "Asia/Taipei",
     "DATA_ROOT": os.path.expanduser("~"),
     "STAGING_ROOT": os.path.expanduser("~/.allsky-staging"),
-    "LEGACY_NAMING": "no",          # yes = camera 1 stream has no _01 suffix (pre-2026 stations)
-    "CAMERAS": "1",                 # camera numbers on this station, e.g. "1 2"
+    # One unit = one Pi + one camera. unit_id = <site_id>-<UNIT_NO:02d>, e.g. allsky05abcd-01;
+    # used as hostname, data folder, Syncthing folder ID and camera_id.
+    # UNIT_NO increases when the unit at a location is replaced or another unit is added.
+    "UNIT_NO": "1",
+    "LEGACY_NAMING": "no",          # yes = data folder is <site_id> without -NN (stations before 2026)
+    "CAMERAS": "1",                 # internal: always the single camera of this unit
     # Exposure classes, in capture order: "<class>:<microseconds> ..."
     "EXPOSURES": "S:200 L:8000000",
     "GAIN": "",                     # empty = rpicam auto (historical behaviour)
@@ -102,13 +106,22 @@ class Config:
 
     @property
     def cameras(self):
-        return [int(x) for x in str(self.get("CAMERAS", "1")).split()]
+        return [1]          # one unit = one Pi + one camera
 
-    def stream(self, n):
-        """Stream (= camera_id = Syncthing folder dir name)."""
-        if n == 1 and self.getbool("LEGACY_NAMING"):
+    @property
+    def unit_no(self):
+        return self.getint("UNIT_NO", 1)
+
+    @property
+    def unit_id(self):
+        """<site_id>-NN: hostname = data folder = Syncthing folder ID = camera_id."""
+        return f"{self.site_id}-{self.unit_no:02d}"
+
+    def stream(self, n=1):
+        """Data folder name (= camera_id = Syncthing folder dir name)."""
+        if self.getbool("LEGACY_NAMING"):
             return self.site_id
-        return f"{self.site_id}_{n:02d}"
+        return self.unit_id
 
     @property
     def station_stream(self):

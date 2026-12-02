@@ -14,23 +14,20 @@ TIMEZONE="Asia/Taipei"
 INSTALLED_AT=""               # YYYY-MM-DD
 
 # ---- storage ----
-DATA_ROOT="/home/<user>"      # Syncthing folders live at $DATA_ROOT/<stream>
+DATA_ROOT="/home/<user>"      # data folder: $DATA_ROOT/<unit ID>
 STAGING_ROOT="/home/<user>/.allsky-staging"   # must be on the same filesystem as DATA_ROOT
-LEGACY_NAMING="no"            # "yes" = camera 1 folder has no _01 suffix (older stations)
+UNIT_NO=1                     # n-th unit (Pi + camera) at this location -> unit ID allsky05xxxx-01
+LEGACY_NAMING="no"            # "yes" = data folder has no -NN suffix (older stations only)
 BUFFER_DAYS=7                 # days kept on the Pi (0 = never delete)
 
-# ---- cameras ----
-CAMERAS="1"                   # e.g. "1 2" for two cameras
+# ---- camera (one per unit) ----
 CAM1_RPICAM_INDEX=0
 CAM1_LENS=""                  # one of config/lens_models.csv
-# CAM2_RPICAM_INDEX=1
-# CAM2_LENS=""
 
 # ---- capture ----
 EXPOSURES="S:200 L:8000000"   # <class>:<microseconds>, captured in this order
 GAIN=""                       # empty = auto (historical behaviour)
 AWB=""                        # empty = auto
-# CAM2_EXPOSURES="S:200 L:8000000"   # per-camera override (also CAMn_GAIN / CAMn_AWB)
 PREVIEW_FORMAT="jpg"          # jpg | png
 CAPTURE_INTERVAL_MIN=10
 EXPOSURE_GAP_S=2

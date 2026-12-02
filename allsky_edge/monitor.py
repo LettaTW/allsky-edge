@@ -171,7 +171,7 @@ SENSORS = {
 
 def sensor_list(cfg):
     """Registry rows (also written to site.yaml)."""
-    return [dict(sensor_id=f"{cfg.site_id}.{k}", kind=kind, interval_s=cfg.getint(key, 60),
+    return [dict(sensor_id=f"{cfg.station_stream}.{k}", kind=kind, interval_s=cfg.getint(key, 60),
                  driver=f"allsky_edge.monitor.{reader.__name__}")
             for k, (kind, reader, key) in SENSORS.items()]
 
@@ -190,7 +190,7 @@ def sample_once(cfg, names=None, log=None):
                 log("ERROR", "MONITOR", f"sensor {k} failed: {type(e).__name__}: {e}")
             continue
         for metric, value, unit, tag in vals:
-            row = {"ts": iso(ts), "sensor_id": f"{cfg.site_id}.{k}", "metric": metric,
+            row = {"ts": iso(ts), "sensor_id": f"{cfg.station_stream}.{k}", "metric": metric,
                    "value": value, "unit": unit}
             if tag is not None:
                 row["tag"] = tag

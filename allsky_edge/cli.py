@@ -4,8 +4,8 @@
   allsky-edge monitor   [-v] [--once] station monitor loop (systemd service)
   allsky-edge cleanup   [-v] [--dry-run]
   allsky-edge site-info                write _station/site.yaml
-  allsky-edge calibrate --camera N     estimate thr_black from buffered frames (enables culling)
-  allsky-edge set-thr   --camera N --thr VALUE   set thr_black manually (e.g. a known value)
+  allsky-edge calibrate                estimate thr_black from buffered frames (enables culling)
+  allsky-edge set-thr   --thr VALUE | --remove   set / remove thr_black manually
   allsky-edge status                   config / services / calibration overview
   allsky-edge version
 """

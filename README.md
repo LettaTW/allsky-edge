@@ -31,7 +31,7 @@ cd ~/allsky-edge && ./install.sh
 Then let the station run for two nights and enable culling:
 
 ```bash
-allsky-edge calibrate --camera 1
+allsky-edge calibrate
 ```
 
 ## How a capture cycle works
@@ -40,7 +40,7 @@ allsky-edge calibrate --camera 1
 rpicam-still ──► staging (~/.allsky-staging, not synced)
                   │
                   ▼
-           allsky-cull (Docker) ── KEEP ─────────► ~/<stream>/YYYYMM/DD/AllSkyImage/<class>/
+           allsky-cull (Docker) ── KEEP ─────────► ~/<unit ID>/YYYYMM/DD/AllSkyImage/<class>/
                   │
                   └──── BLACK/WHITE ─► delete; thumbnail → AllSkyImage/culled/
                   ▼
@@ -57,8 +57,8 @@ Cameras without a calibration entry are **marked only, never deleted**.
 | `allsky-edge capture [-v]` | run one capture cycle (normally by `allsky-capture.timer`) |
 | `allsky-edge monitor [--once]` | telemetry loop (normally `allsky-monitor.service`) |
 | `allsky-edge cleanup [--dry-run]` | retention cleanup (normally `allsky-cleanup.timer`) |
-| `allsky-edge calibrate --camera N` | estimate the cull threshold from buffered frames |
-| `allsky-edge set-thr --camera N --thr V` / `--remove` | set / remove a threshold manually |
+| `allsky-edge calibrate` | estimate the cull threshold from buffered frames |
+| `allsky-edge set-thr --thr V` / `--remove` | set / remove a threshold manually |
 | `allsky-edge site-info` | regenerate `_station/site.yaml` |
 | `allsky-edge syncthing-setup` | pair with the receiving server, create/share folders |
 | `allsky-focus` | live preview + space-bar capture for focusing (pauses the schedule) |

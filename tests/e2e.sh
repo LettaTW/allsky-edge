@@ -15,14 +15,14 @@ LOCATION=test
 DATA_ROOT=$T/data
 STAGING_ROOT=$T/staging
 LEGACY_NAMING=no
-CAMERAS=1
+UNIT_NO=1
 EXPOSURES="S:200 L:8000000"
 EXPOSURE_GAP_S=0
 CULL_IMAGE=$CULL_IMAGE
 BUFFER_DAYS=7
 EOF
 E="$REPO/bin/allsky-edge"
-S="$T/data/allsky99test_01"
+S="$T/data/allsky99test-01"
 pass() { printf '  \033[32mPASS\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31mFAIL\033[0m %s\n' "$*"; exit 1; }
 jq_last() { python3 -c "import json,sys;rows=[json.loads(l) for l in open(sys.argv[1])];print(json.dumps(rows[-2:]))" "$1"; }
@@ -43,7 +43,7 @@ EOF
 [ -z "$(find "$T/staging" -type f ! -name .capture.lock)" ] && pass "staging empty" || fail "staging not empty"
 
 echo "[2] calibrated camera: black/white frames DELETED before publish, thumbnails kept"
-"$E" set-thr --camera 1 --thr 150 >/dev/null
+"$E" set-thr --thr 150 >/dev/null
 sleep 1
 FAKE_SHORT=Del_Black FAKE_LONG=Del_White "$E" capture
 DNGS=$(find "$S" -name '*.dng' | wc -l); [ "$DNGS" = 2 ] && pass "no new dng published" || fail "dng count $DNGS"
@@ -70,8 +70,8 @@ assert all(x["capture_status"]=="error" and x["dng_path"] is None for x in r), r
 EOF
 
 echo "[5] leftover in staging (interrupted run) is processed by the next run"
-mkdir -p "$T/staging/allsky99test_01/L"
-cp "$FAKE_SAMPLES/Keep3.dng" "$T/staging/allsky99test_01/L/20200101000000_8004.dng"
+mkdir -p "$T/staging/allsky99test-01/L"
+cp "$FAKE_SAMPLES/Keep3.dng" "$T/staging/allsky99test-01/L/20200101000000_8004.dng"
 sleep 1
 FAKE_SHORT=Keep1 FAKE_LONG=Keep2 "$E" capture
 [ -f "$S/202001/01/AllSkyImage/L/20200101000000_8004.dng" ] && pass "leftover published to its own day" || fail "leftover"
@@ -82,7 +82,7 @@ mkdir -p "$S/202001/02/AllSkyImage/S"
 "$E" cleanup
 [ ! -d "$S/202001" ] && pass "old day dirs removed" || fail "old days remain"
 [ -f "$S/_station/site.yaml" ] && pass "_station/site.yaml kept" || fail "site.yaml gone"
-grep -q 'camera_id: "allsky99test_01"' "$S/_station/site.yaml" && pass "site.yaml content" || fail "site.yaml content"
+grep -q 'camera_id: "allsky99test-01"' "$S/_station/site.yaml" && pass "site.yaml content" || fail "site.yaml content"
 [ -f "$S/_station/camera_calib.csv" ] && pass "calibration copied to _station" || fail "calib copy"
 
 echo "[7] monitor --once writes telemetry"

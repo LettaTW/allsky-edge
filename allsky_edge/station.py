@@ -84,7 +84,7 @@ def build(cfg):
         idx = cfg.getint(f"CAM{n}_RPICAM_INDEX", n - 1)
         cams.append({
             "camera_id": cfg.stream(n),
-            "camera_no": n,
+            "unit_no": cfg.unit_no,
             "rpicam_index": idx,
             "sensor_model": sensors.get(idx),
             "lens_model": cfg.get(f"CAM{n}_LENS"),
@@ -99,6 +99,8 @@ def build(cfg):
     return {
         "schema": 1,
         "site_id": cfg.site_id,
+        "unit_id": cfg.stream(),
+        "unit_no": cfg.unit_no,
         "inst_num": cfg.get("INST_NUM"),
         "location_code": cfg.get("LOCATION"),
         "name": cfg.get("SITE_NAME"),

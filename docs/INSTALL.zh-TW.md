@@ -37,7 +37,7 @@
      │  先存到暫存區 ~/.allsky-staging（不會被同步）
      ▼
   allsky-cull 判定：KEEP / BLACK（全黑）/ WHITE（全白）
-     ├─ KEEP ──────────────► 移到資料夾 ~/<stream>/YYYYMM/DD/AllSkyImage/{S,L}/
+     ├─ KEEP ──────────────► 移到資料夾 ~/<單位名稱>/YYYYMM/DD/AllSkyImage/{S,L}/
      └─ BLACK/WHITE ───────► 刪除，只留一張幾 KB 的縮圖＋一筆紀錄
      ▼
   每張影格寫一行到 frames_YYYYMMDD.jsonl
@@ -52,7 +52,8 @@
 | 名詞 | 意思 | 例子 |
 |------|------|------|
 | site_id（站名） | `allsky` + 站號 + 地點縮寫 | `allsky05abcd` |
-| stream（相機資料流） | 站名 + 相機編號，一台相機一個，也是資料夾名稱 | `allsky05abcd_01` |
+| 單位名稱（unit ID） | 站名 + `-` + 機號。一個單位＝一台 Pi＋一台相機；同時也是主機名稱與資料夾名稱 | `allsky05abcd-01` |
+| 機號 | 此地點的第幾個單位；汰換或加裝時遞增 | `-01` → `-02` |
 
 ---
 
@@ -92,8 +93,8 @@
 4. 按「下一步」→「**編輯設定**」（OS customisation），**一定要設定**：
    | 項目 | 填法 |
    |------|------|
-   | 主機名稱 | 站名，例如 `allsky05abcd` |
-   | 使用者名稱 | **小寫**，建議與站名相同（例如 `allsky05abcd`） |
+   | 主機名稱 | 單位名稱，例如 `allsky05abcd-01`（安裝程式也會檢查並可代為修改） |
+   | 使用者名稱 | **小寫**，建議統一用 `allsky` |
    | 密碼 | 自訂並妥善保存 |
    | 無線網路 | 用網路線就不必設 |
    | 地區設定 | 你的時區，例如 `Asia/Taipei` |
@@ -108,10 +109,10 @@
 
 ```bash
 ssh <使用者名稱>@<主機名稱>.local
-# 例：ssh allsky05abcd@allsky05abcd.local
+# 例：ssh allsky@allsky05abcd-01.local
 ```
 
-連不上時，到路由器／DHCP 管理頁面找 Pi 的 IP，改用 `ssh allsky05abcd@192.168.x.x`。
+連不上時，到路由器／DHCP 管理頁面找 Pi 的 IP，改用 `ssh allsky@192.168.x.x`。
 
 登入後先更新系統：
 ```bash
@@ -147,10 +148,9 @@ cd ~/allsky-edge
 | Time zone | 時區 | `Asia/Taipei` |
 | Install date | 安裝日期 | 今天 |
 | Data root | 資料存放位置 | 預設（家目錄） |
-| folder name without the _01 suffix? | 第 1 台相機資料夾不加 `_01` | 新站 `no` |
+| Unit number | 機號：此地點第幾個單位（汰換時遞增） | 第一次安裝 `1` |
+| older folder name without -NN? | 資料夾不加 `-NN`（僅限既有舊站） | `no` |
 | Days of data kept on the Pi | Pi 上保留天數，`0`＝永不刪 | 有同步 `7`；不同步會自動設為 `0` |
-| Camera numbers | 這站有幾台相機 | `1`；兩台填 `1 2` |
-| rpicam index | 相機在 Pi 上的編號 | 預設 |
 | lens | 鏡頭型號（選單） | 依實際鏡頭 |
 | Exposure classes | 曝光檔位 `名稱:微秒` | 預設 `S:200 L:8000000`（200µs 與 8s） |
 | Analogue gain / White balance | 增益、白平衡 | 留空＝自動 |
@@ -173,7 +173,7 @@ cd ~/allsky-edge
 結束時會印出：
 ```
  This device ID : XXXXXXX-XXXXXXX-...
- Streams       : allsky05abcd_01
+ Streams       : allsky05abcd-01
 ```
 有同步時，用這兩行到伺服器上完成第 8 節的設定。
 
@@ -208,17 +208,17 @@ cd ~/allsky-edge
 
 **安裝後**：伺服器的網頁介面會陸續跳出提示：
 1. 「新裝置 … 想要連線」→ **新增裝置**
-2. 「… 想要分享資料夾 allsky05abcd_01」→ **新增**，並設定：
-   - 資料夾路徑：自訂，例如 `/data/allsky/allsky05abcd_01`
+2. 「… 想要分享資料夾 allsky05abcd-01」→ **新增**，並設定：
+   - 資料夾路徑：自訂，例如 `/data/allsky/allsky05abcd-01`
    - 進階 → 資料夾類型：**Receive Only**
-3. **忽略刪除（Ignore Delete）**：「動作 → 進階 → 資料夾 → allsky05abcd_01」勾選 **Ignore Delete**
+3. **忽略刪除（Ignore Delete）**：「動作 → 進階 → 資料夾 → allsky05abcd-01」勾選 **Ignore Delete**
 
 > ⚠️ **第 3 步很重要**：Pi 只保留 7 天、每天清理舊資料。伺服器若沒有勾選 Ignore Delete，
 > Pi 的清理會同步刪掉伺服器上的資料。
 
 也可以在伺服器上用指令完成（Syncthing 1.x／2.x 皆可）：
 ```bash
-EDGE=<Pi 的 Device ID>; STREAM=allsky05abcd_01; DEST=/data/allsky
+EDGE=<Pi 的 Device ID>; STREAM=allsky05abcd-01; DEST=/data/allsky
 syncthing cli config devices add --device-id "$EDGE" --name "$STREAM"
 syncthing cli config folders add --id "$STREAM" --label "$STREAM" --path "$DEST/$STREAM" --type receiveonly
 syncthing cli config folders "$STREAM" devices add --device-id "$EDGE"
@@ -226,7 +226,7 @@ syncthing cli config folders "$STREAM" ignore-delete set true
 ```
 （若 Syncthing 以其他使用者身分執行，在前面加 `sudo -u <該使用者> env HOME=<其家目錄>`。）
 
-一站多相機時，每個 stream 都要做一次步驟 2～3。
+同一地點有多個單位（或汰換後的新單位）時，每個單位都是獨立的裝置與資料夾，各做一次上述步驟。
 
 ---
 
@@ -283,7 +283,7 @@ allsky-edge status
 ```
 應看到：
 ```
-camera 1    : allsky05abcd_01  exposures=S:200 L:8000000  cull=UNCALIBRATED (mark only)
+camera 1    : allsky05abcd-01  exposures=S:200 L:8000000  cull=UNCALIBRATED (mark only)
    last      2026-12-02T10:30:00+08:00 S ok UNCALIBRATED
    last      2026-12-02T10:30:00+08:00 L ok UNCALIBRATED
 allsky-capture.timer    : active
@@ -292,8 +292,8 @@ allsky-cleanup.timer    : active
 ```
 
 - [ ] `last` 兩行都是 `ok`
-- [ ] `ls ~/allsky05abcd_01/$(date +%Y%m)/$(date +%d)/AllSkyImage/L/` 有 `.dng` 與 `.jpg`
-- [ ] `tail ~/allsky05abcd_01/logs/allsky_$(date +%Y%m%d).log` 沒有 ERROR
+- [ ] `ls ~/allsky05abcd-01/$(date +%Y%m)/$(date +%d)/AllSkyImage/L/` 有 `.dng` 與 `.jpg`
+- [ ] `tail ~/allsky05abcd-01/logs/allsky_$(date +%Y%m%d).log` 沒有 ERROR
 - [ ] `timedatectl` 顯示 `System clock synchronized: yes`
 - 有同步時：
   - [ ] 伺服器的資料夾有收到檔案
@@ -308,15 +308,15 @@ allsky-cleanup.timer    : active
 
 - 至少跑滿 **2 個晚上**後執行：
   ```bash
-  allsky-edge calibrate --camera 1
-  # 成功會顯示：Culling is now ACTIVE for allsky05abcd_01 (thr_black=...)
+  allsky-edge calibrate
+  # 成功會顯示：Culling is now ACTIVE for allsky05abcd-01 (thr_black=...)
   ```
   夜間樣本不足時會拒絕啟用，再多等幾天重試即可。
 - 已知門檻值（例如同型相機已校正過）：
   ```bash
-  allsky-edge set-thr --camera 1 --thr 150
+  allsky-edge set-thr --thr 150
   ```
-- 關閉某台相機的清洗：`allsky-edge set-thr --camera 1 --remove`
+- 關閉清洗：`allsky-edge set-thr --remove`
 
 被刪除的影格在 `AllSkyImage/culled/{S,L}/*_thumb.png` 留有縮圖，
 `frames_YYYYMMDD.jsonl` 中有完整紀錄（`cull_label`、統計值、`culled: true`），可事後稽核。
@@ -367,12 +367,12 @@ sudo systemctl disable --now allsky-capture.timer allsky-monitor.service allsky-
 ~/.config/allsky-edge/site.conf    本站設定（不進 git）
 ~/.config/allsky-edge/camera_calib.csv  清洗門檻
 ~/.allsky-staging/                 暫存區（拍完、清洗前）
-~/<stream>/                        資料夾（同步時即 Syncthing 資料夾）
+~/<單位名稱>/                      資料夾（同步時即 Syncthing 資料夾）
   YYYYMM/DD/AllSkyImage/{S,L}/     影像 .dng + 預覽
   YYYYMM/DD/AllSkyImage/culled/    被刪影格縮圖
   YYYYMM/DD/frames_YYYYMMDD.jsonl  影格紀錄
   logs/allsky_YYYYMMDD.log         文字 log
-  _station/                        站點資訊（只在第 1 台相機）
+  _station/                        單位與站點資訊
     site.yaml, site_history/, camera_calib.csv
     telemetry/telemetry_YYYYMMDD.jsonl
 ```
