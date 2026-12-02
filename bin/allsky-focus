@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# allsky-focus: live preview + [SPACE] to capture, for focusing / alignment.
+# Pauses the scheduled capture while running (the camera can only be used by one process).
+#   allsky-focus [save_dir] [shutter_us] [gain]
+SAVE_DIR="${1:-$HOME/focus}"
+SHUTTER="${2:-30000}"
+GAIN="${3:-2.0}"
+COUNTER=1
+PREVIEW_PID=""
+TIMER_WAS_ACTIVE=0
+
+mkdir -p "$SAVE_DIR"
+
+if systemctl is-active --quiet allsky-capture.timer 2>/dev/null; then
+    TIMER_WAS_ACTIVE=1
+    echo "Pausing scheduled capture (allsky-capture.timer)..."
+    sudo systemctl stop allsky-capture.timer
+    # wait for a capture already in progress
+    while systemctl is-active --quiet allsky-capture.service; do sleep 1; done
+fi
+
+start_preview() {
+    rpicam-hello -t 0 --shutter "$SHUTTER" --awb daylight --gain "$GAIN" > /dev/null 2>&1 &
+    PREVIEW_PID=$!
+}
+
+stop_preview() {
+    if [ -n "$PREVIEW_PID" ]; then
+        kill "$PREVIEW_PID" > /dev/null 2>&1
+        wait "$PREVIEW_PID" > /dev/null 2>&1
+        PREVIEW_PID=""
+    fi
+}
+
+finish() {
+    stop_preview
+    if [ "$TIMER_WAS_ACTIVE" = 1 ]; then
+        echo "Resuming scheduled capture..."
+        sudo systemctl start allsky-capture.timer
+    fi
+}
+trap finish EXIT
+
+echo "Focus tool. Save dir: $SAVE_DIR  shutter=${SHUTTER}us gain=$GAIN"
+echo "[SPACE] capture   [q] quit"
+start_preview
+IFS=
+while true; do
+    read -r -s -n 1 key
+    if [[ "$key" == " " ]]; then
+        stop_preview
+        FILENAME=$(printf "%s/image_%03d.png" "$SAVE_DIR" "$COUNTER")
+        if rpicam-still -n --shutter "$SHUTTER" --gain "$GAIN" --awb daylight -e png -r -o "$FILENAME"; then
+            echo "Saved: $FILENAME (+ .dng)"
+            ((COUNTER++))
+        else
+            echo "Error: capture failed."
+        fi
+        start_preview
+    elif [[ "$key" == "q" ]]; then
+        break
+    fi
+done

@@ -1,0 +1,166 @@
+"""allsky-edge command line.
+
+  allsky-edge capture   [-v]          one capture cycle (systemd timer)
+  allsky-edge monitor   [-v] [--once] station monitor loop (systemd service)
+  allsky-edge cleanup   [-v] [--dry-run]
+  allsky-edge site-info                write _station/site.yaml
+  allsky-edge calibrate --camera N     estimate thr_black from buffered frames (enables culling)
+  allsky-edge set-thr   --camera N --thr VALUE   set thr_black manually (e.g. from cia)
+  allsky-edge status                   config / services / calibration overview
+  allsky-edge version
+"""
+import argparse
+import csv
+import glob
+import json
+import os
+import sys
+
+from . import version
+from .config import CALIB_PATH, CONF_PATH, Config
+from .util import run
+
+
+def cmd_capture(a):
+    from .capture import main
+    return main(a)
+
+
+def cmd_monitor(a):
+    from .monitor import main
+    return main(a)
+
+
+def cmd_cleanup(a):
+    from .cleanup import main
+    return main(a)
+
+
+def cmd_site_info(a):
+    from .station import main
+    return main(a)
+
+
+def _calib_rows():
+    if not os.path.exists(CALIB_PATH):
+        return {}
+    with open(CALIB_PATH, newline="") as fp:
+        return {r["site"]: r for r in csv.DictReader(fp)}
+
+
+def _write_calib(rows):
+    os.makedirs(os.path.dirname(CALIB_PATH), exist_ok=True)
+    with open(CALIB_PATH, "w", newline="") as fp:
+        w = csv.DictWriter(fp, fieldnames=["site", "n", "n_dark", "read_noise", "factor", "thr_black"])
+        w.writeheader()
+        for k in sorted(rows):
+            w.writerow({f: rows[k].get(f, "") for f in w.fieldnames})
+
+
+def cmd_calibrate(a):
+    cfg = Config()
+    stream, sdir = cfg.stream(a.camera), cfg.stream_dir(a.camera)
+    n = len(glob.glob(os.path.join(sdir, "*", "*", "AllSkyImage", "*", "*.dng")))
+    print(f"{stream}: {n} buffered DNG(s) in {sdir}")
+    if n < 50:
+        print("Too few frames. Let the station run >= 2 nights before calibrating.")
+        return 1
+    os.makedirs(os.path.dirname(CALIB_PATH), exist_ok=True)
+    if not os.path.exists(CALIB_PATH):
+        _write_calib({})
+    cmd = ["docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
+           "-v", f"{sdir}:/data:ro", "-v", f"{os.path.dirname(CALIB_PATH)}:/calib",
+           cfg.get("CULL_IMAGE"), "calibrate", "/data", "--site", stream,
+           "--n", str(a.n), "--workers", "2", "--out", "/calib/camera_calib.csv"]
+    rc, out, err = run(cmd, timeout=3600)
+    print(out, err, sep="\n")
+    if rc == 0:
+        row = _calib_rows().get(stream, {})
+        if row and (row.get("n_dark") in (None, "") or int(row["n_dark"]) < 5):
+            print("WARNING: fewer than 5 dark frames sampled; culling stays risky. Removing entry.")
+            rows = _calib_rows()
+            rows.pop(stream, None)
+            _write_calib(rows)
+            return 1
+        from .station import write_site_yaml
+        write_site_yaml(cfg, verbose=False)
+        print(f"Culling is now ACTIVE for {stream} (thr_black={row.get('thr_black')}).")
+    return rc
+
+
+def cmd_set_thr(a):
+    cfg = Config()
+    stream = cfg.stream(a.camera)
+    rows = _calib_rows()
+    if a.remove:
+        rows.pop(stream, None)
+        print(f"Removed calibration for {stream}; culling disabled for this camera.")
+    else:
+        rows[stream] = dict(site=stream, n="", n_dark="", read_noise=f"{a.thr / 1.6:.1f}",
+                            factor="1.6", thr_black=f"{a.thr:.1f}")
+        print(f"{stream}: thr_black={a.thr:.1f} (manual). Culling ACTIVE.")
+    _write_calib(rows)
+    from .station import write_site_yaml
+    write_site_yaml(cfg, verbose=False)
+    return 0
+
+
+def cmd_status(a):
+    cfg = Config()
+    print(f"allsky-edge {version()}")
+    print(f"config      : {CONF_PATH} ({'ok' if os.path.exists(CONF_PATH) else 'MISSING'})")
+    for e in cfg.validate():
+        print(f"  ! {e}")
+    print(f"site_id     : {cfg.site_id}")
+    print(f"data root   : {cfg.get('DATA_ROOT')}")
+    calib = _calib_rows()
+    for n in cfg.cameras:
+        s = cfg.stream(n)
+        thr = calib.get(s, {}).get("thr_black")
+        print(f"camera {n}    : {s}  exposures={cfg.cam(n, 'EXPOSURES')}  "
+              f"cull={'ACTIVE thr=' + thr if thr and cfg.getbool('CULL_ENABLED') else ('off' if not cfg.getbool('CULL_ENABLED') else 'UNCALIBRATED (mark only)')}")
+        days = sorted(glob.glob(os.path.join(cfg.stream_dir(n), "*", "*", "frames_*.jsonl")))
+        if days:
+            with open(days[-1]) as fp:
+                last = fp.readlines()[-2:]
+            for line in last:
+                r = json.loads(line)
+                print(f"   last      {r.get('ts_local')} {r.get('exposure_class')} "
+                      f"{r.get('capture_status')} {r.get('cull_label', '')}")
+    for unit in ("allsky-capture.timer", "allsky-monitor.service", "allsky-cleanup.timer"):
+        rc, out, _ = run(["systemctl", "is-active", unit], timeout=5)
+        print(f"{unit:24s}: {out.strip() or '?'}")
+    return 0
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="allsky-edge")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("capture"); s.add_argument("-v", "--verbose", action="store_true"); s.set_defaults(func=cmd_capture)
+    s = sub.add_parser("monitor"); s.add_argument("-v", "--verbose", action="store_true")
+    s.add_argument("--once", action="store_true", help="sample all sensors once and print"); s.set_defaults(func=cmd_monitor)
+    s = sub.add_parser("cleanup"); s.add_argument("-v", "--verbose", action="store_true")
+    s.add_argument("--dry-run", action="store_true"); s.set_defaults(func=cmd_cleanup)
+    s = sub.add_parser("site-info"); s.set_defaults(func=cmd_site_info)
+    s = sub.add_parser("calibrate"); s.add_argument("--camera", type=int, default=1)
+    s.add_argument("--n", type=int, default=200); s.set_defaults(func=cmd_calibrate)
+    s = sub.add_parser("set-thr"); s.add_argument("--camera", type=int, default=1)
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--thr", type=float); g.add_argument("--remove", action="store_true")
+    s.set_defaults(func=cmd_set_thr)
+    s = sub.add_parser("syncthing-setup", help="pair with cia + create/share stream folders")
+    s.add_argument("--print-id", action="store_true")
+    s.set_defaults(func=lambda a: __import__("allsky_edge.stsetup", fromlist=["main"]).main(
+        ["--print-id"] if a.print_id else []))
+    s = sub.add_parser("status"); s.set_defaults(func=cmd_status)
+    s = sub.add_parser("version"); s.set_defaults(func=lambda a: print(version()) or 0)
+    return p
+
+
+def main(argv=None):
+    a = build_parser().parse_args(argv)
+    return a.func(a) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

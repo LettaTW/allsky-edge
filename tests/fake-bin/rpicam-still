@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Test double for rpicam-still: copies sample DNG/JPG and writes rpicam-style metadata.
+#   FAKE_SHORT / FAKE_LONG : sample basename (without ext) in $FAKE_SAMPLES for <1s / >=1s shutter
+#   FAKE_FAIL=1            : fail like a camera error
+OUT=""; META=""; SHUTTER=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) OUT=$2; shift ;;
+    --metadata) META=$2; shift ;;
+    --shutter) SHUTTER=$2; shift ;;
+  esac
+  shift
+done
+[ "${FAKE_FAIL:-0}" = 1 ] && { echo "ERROR: *** no cameras available ***" >&2; exit 1; }
+if [ "$SHUTTER" -ge 1000000 ]; then S=$FAKE_LONG; else S=$FAKE_SHORT; fi
+cp "$FAKE_SAMPLES/$S.dng" "${OUT%.*}.dng"
+cp "$FAKE_SAMPLES/$S.jpg" "$OUT"
+[ -n "$META" ] && cat > "$META" <<EOF
+{"ExposureTime": $SHUTTER, "AnalogueGain": 1.0, "DigitalGain": 1.0, "ColourGains": [2.1, 1.6], "SensorTemperature": 31.0, "Lux": 12.5}
+EOF
+exit 0

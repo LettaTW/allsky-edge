@@ -1,0 +1,10 @@
+[Unit]
+Description=AllSky capture cycle (capture -> cull -> publish)
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/bin/allsky-edge capture
+TimeoutStartSec=8min
+Nice=-5

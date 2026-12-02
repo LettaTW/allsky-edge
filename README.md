@@ -1,0 +1,89 @@
+# allsky-edge
+
+Edge software for AllSky all-sky camera stations (Raspberry Pi + Raspberry Pi camera).
+
+- **Capture** – short and long exposures every 10 minutes (DNG raw + JPG/PNG preview), via `rpicam-still`
+- **Cull before upload** – all-black / all-white frames are detected with
+  [allsky-cull](https://github.com/LettaTW/allsky-cull) and deleted *before* they are synced;
+  a small thumbnail and a metadata row are kept for auditing
+- **Metadata** – one JSON line per frame (actual exposure, gain, sensor temperature, cull statistics, …)
+- **Monitoring** – system, clock (NTP) and sync (Syncthing / Tailscale) telemetry, each sensor with its own interval
+- **Sync** – Syncthing send-only folders to the central server; optional Tailscale for restricted networks
+- **One-command install** – interactive `install.sh`, systemd timers/services, re-runnable
+
+📖 **Installation manual (Traditional Chinese): [docs/INSTALL.zh-TW.md](docs/INSTALL.zh-TW.md)**
+📄 Data format: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)
+
+## Quick start
+
+On a fresh 64-bit Raspberry Pi OS (Bookworm or newer):
+
+```bash
+sudo apt install -y git
+git clone https://github.com/LettaTW/allsky-edge.git ~/allsky-edge
+cd ~/allsky-edge && ./install.sh
+```
+
+Then let the station run for two nights and enable culling:
+
+```bash
+allsky-edge calibrate --camera 1
+```
+
+## How a capture cycle works
+
+```
+rpicam-still ──► staging (~/.allsky-staging, not synced)
+                  │
+                  ▼
+           allsky-cull (Docker) ── KEEP ─────────► ~/<stream>/YYYYMM/DD/AllSkyImage/<class>/
+                  │
+                  └──── BLACK/WHITE ─► delete; thumbnail → AllSkyImage/culled/
+                  ▼
+           frames_YYYYMMDD.jsonl (every frame, kept or not)
+```
+
+Cameras without a calibration entry are **marked only, never deleted**.
+
+## Commands
+
+| Command | Purpose |
+|---------|---------|
+| `allsky-edge status` | configuration, last frames, service state |
+| `allsky-edge capture [-v]` | run one capture cycle (normally by `allsky-capture.timer`) |
+| `allsky-edge monitor [--once]` | telemetry loop (normally `allsky-monitor.service`) |
+| `allsky-edge cleanup [--dry-run]` | retention cleanup (normally `allsky-cleanup.timer`) |
+| `allsky-edge calibrate --camera N` | estimate the cull threshold from buffered frames |
+| `allsky-edge set-thr --camera N --thr V` / `--remove` | set / remove a threshold manually |
+| `allsky-edge site-info` | regenerate `_station/site.yaml` |
+| `allsky-edge syncthing-setup` | pair with the central server, create/share folders |
+| `allsky-focus` | live preview + space-bar capture for focusing (pauses the schedule) |
+
+## Configuration
+
+`~/.config/allsky-edge/site.conf` (written by `install.sh`, see
+[config/site.conf.example](config/site.conf.example)). Secrets, server addresses and coordinates
+are entered at install time and never stored in this repository.
+
+## Repository layout
+
+```
+allsky_edge/     Python package (standard library only)
+bin/             allsky-edge, allsky-focus
+systemd/         unit templates
+config/          site.conf.example, lens_models.csv
+docs/            installation manual, data format
+tests/           end-to-end test with a fake camera
+install.sh
+```
+
+## Development
+
+The end-to-end test runs anywhere with Python 3.9+, Docker and some sample DNGs:
+
+```bash
+docker build -t allsky-cull:test ../allsky-cull
+FAKE_SAMPLES=/path/to/samples CULL_IMAGE=allsky-cull:test tests/e2e.sh
+```
+
+`FAKE_SAMPLES` must contain `Del_Black`, `Del_White`, `Keep1`, `Keep2`, `Keep3` as `.dng` + `.jpg`.

@@ -1,0 +1,13 @@
+[Unit]
+Description=AllSky station monitor (system / clock / sync telemetry)
+After=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+ExecStart=@DIR@/bin/allsky-edge monitor
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

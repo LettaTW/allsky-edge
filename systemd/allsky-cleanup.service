@@ -1,0 +1,7 @@
+[Unit]
+Description=AllSky edge retention cleanup
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@DIR@/bin/allsky-edge cleanup

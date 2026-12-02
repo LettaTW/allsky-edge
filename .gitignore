@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+site.conf
+camera_calib.csv
+*.log
+/test-out/

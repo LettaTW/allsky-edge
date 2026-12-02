@@ -1,0 +1,10 @@
+[Unit]
+Description=AllSky capture schedule (every @INTERVAL@ min, on the minute)
+
+[Timer]
+OnCalendar=*:0/@INTERVAL@:00
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
