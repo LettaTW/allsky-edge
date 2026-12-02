@@ -5,7 +5,7 @@
   allsky-edge cleanup   [-v] [--dry-run]
   allsky-edge site-info                write _station/site.yaml
   allsky-edge calibrate --camera N     estimate thr_black from buffered frames (enables culling)
-  allsky-edge set-thr   --camera N --thr VALUE   set thr_black manually (e.g. from cia)
+  allsky-edge set-thr   --camera N --thr VALUE   set thr_black manually (e.g. a known value)
   allsky-edge status                   config / services / calibration overview
   allsky-edge version
 """
@@ -148,7 +148,7 @@ def build_parser():
     g = s.add_mutually_exclusive_group(required=True)
     g.add_argument("--thr", type=float); g.add_argument("--remove", action="store_true")
     s.set_defaults(func=cmd_set_thr)
-    s = sub.add_parser("syncthing-setup", help="pair with cia + create/share stream folders")
+    s = sub.add_parser("syncthing-setup", help="pair with the receiving server + create/share stream folders")
     s.add_argument("--print-id", action="store_true")
     s.set_defaults(func=lambda a: __import__("allsky_edge.stsetup", fromlist=["main"]).main(
         ["--print-id"] if a.print_id else []))

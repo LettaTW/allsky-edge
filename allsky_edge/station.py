@@ -1,6 +1,6 @@
 """Station metadata: _station/site.yaml (+ site_history/) and camera_calib.csv copy.
 
-site.yaml is synced to the cia server and is the source for the DB tables
+site.yaml is synced to the receiving server and is the source for the DB tables
 sites / cameras / exposure_profiles / sensors / deployments.
 When the content changes, the previous file is kept in _station/site_history/.
 """

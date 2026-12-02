@@ -1,11 +1,13 @@
 # AllSky Edge 安裝手冊
 
 > 適用：Raspberry Pi（64-bit Raspberry Pi OS Bookworm 以上）＋ Raspberry Pi 相機
-> 對應版本：allsky-edge 0.1.x
+> 對應版本：allsky-edge 0.2.x
+> 開發與維護：<實驗室名稱>
+> 問題回報：[GitHub Issues](https://github.com/LettaTW/allsky-edge/issues)
 > English overview: [README.md](../README.md)
 
-這份手冊帶你從一張空白 SD 卡開始，裝好一台會自動拍照、清除廢檔、回傳資料的 AllSky 站。
-照順序做完約需 1 小時（不含硬體施工）。
+這份手冊帶你從一張空白 SD 卡開始，裝好一台會自動拍照、清除廢檔、記錄狀態的全天空相機（AllSky）站，
+並可選擇把資料自動同步到你自己的伺服器。照順序做完約需 1 小時（不含硬體施工）。
 
 ---
 
@@ -17,14 +19,13 @@
 5. [第一次開機與連線](#5-第一次開機與連線)
 6. [執行 install.sh](#6-執行-installsh)
 7. [Raspberry Pi Connect 遠端連線](#7-raspberry-pi-connect-遠端連線)
-8. [Tailscale（受限網路的站點才需要）](#8-tailscale受限網路的站點才需要)
-9. [cia 端核准（管理者）](#9-cia-端核准管理者)
+8. [設定接收伺服器（選用）](#8-設定接收伺服器選用)
+9. [Tailscale（選用）](#9-tailscale選用)
 10. [對焦與測試拍照](#10-對焦與測試拍照)
 11. [驗收清單](#11-驗收清單)
 12. [啟用廢檔清洗（校正）](#12-啟用廢檔清洗校正)
-13. [現役站升級](#13-現役站升級)
-14. [日常維運與疑難排解](#14-日常維運與疑難排解)
-15. [附錄](#15-附錄)
+13. [日常維運與疑難排解](#13-日常維運與疑難排解)
+14. [附錄](#14-附錄)
 
 ---
 
@@ -36,23 +37,22 @@
      │  先存到暫存區 ~/.allsky-staging（不會被同步）
      ▼
   allsky-cull 判定：KEEP / BLACK（全黑）/ WHITE（全白）
-     ├─ KEEP ──────────────► 移到同步資料夾 ~/<stream>/YYYYMM/DD/AllSkyImage/{S,L}/
+     ├─ KEEP ──────────────► 移到資料夾 ~/<stream>/YYYYMM/DD/AllSkyImage/{S,L}/
      └─ BLACK/WHITE ───────► 刪除，只留一張幾 KB 的縮圖＋一筆紀錄
      ▼
   每張影格寫一行到 frames_YYYYMMDD.jsonl
      ▼
-  Syncthing 把同步資料夾送到 cia 伺服器
+  （選用）Syncthing 把資料夾同步到接收伺服器
 
-另外：監控程式持續記錄 CPU 溫度、磁碟、NTP、Syncthing 狀態；
-      每天 03:30 清掉 Pi 上超過 7 天的資料（cia 上有完整副本）。
+另外：監控程式持續記錄 CPU 溫度、磁碟、NTP 校時、同步狀態；
+      有同步時，每天 03:30 清掉 Pi 上超過 7 天的資料（伺服器上有完整副本）。
 ```
 
 **名詞**
 | 名詞 | 意思 | 例子 |
 |------|------|------|
 | site_id（站名） | `allsky` + 站號 + 地點縮寫 | `allsky05abcd` |
-| stream（相機資料流） | 站名 + 相機編號，一台相機一個，也是同步資料夾名稱 | `allsky05abcd_01` |
-| 舊站 | 2026 年以前建立的站，第 1 台相機沒有 `_01` 後綴 | `allsky02ncyuls` |
+| stream（相機資料流） | 站名 + 相機編號，一台相機一個，也是資料夾名稱 | `allsky05abcd_01` |
 
 ---
 
@@ -62,14 +62,14 @@
 - 網路線一條（PoE 供電＋網路）
 - microSD 卡（建議 64 GB 以上，A2 等級）與讀卡機
 - 一台電腦（Windows / macOS / Linux），與 Pi 在同一個網路
-- 向管理者索取：
-  - **cia 伺服器的 Syncthing Device ID**
-  - **實驗室共用帳號**（Raspberry Pi Connect／Tailscale 登入用）
-  - 站號、地點縮寫
-  - 需要 Tailscale 的站點：**cia 的 Tailscale IP**（與 auth key，可選）
+- 自己決定：**站號**（兩位數）與**地點縮寫**（小寫英數）
 - 現場資訊：**經緯度、海拔**（手機地圖或 GPS 即可，小數點後 5 位）
+- 選用：
+  - **接收伺服器**（任何能跑 Syncthing 的電腦／NAS），要先知道它的 Syncthing **Device ID**
+  - **Raspberry Pi ID** 帳號（Raspberry Pi Connect 遠端連線，免費註冊）
+  - **Tailscale** 帳號（網路擋住 Syncthing 時）
 
-> 不需要螢幕和鍵鼠：燒錄時預先設好帳號與 SSH，之後全程遠端操作。
+> 不一定螢幕和鍵鼠：燒錄時預先設好帳號與 SSH，之後可以全程遠端操作。
 > 對焦時需要看即時畫面，用 Raspberry Pi Connect 的螢幕分享即可。
 
 ---
@@ -94,9 +94,9 @@
    |------|------|
    | 主機名稱 | 站名，例如 `allsky05abcd` |
    | 使用者名稱 | **小寫**，建議與站名相同（例如 `allsky05abcd`） |
-   | 密碼 | 自訂，記下來交給管理者 |
+   | 密碼 | 自訂並妥善保存 |
    | 無線網路 | 用網路線就不必設 |
-   | 地區設定 | 時區 `Asia/Taipei` |
+   | 地區設定 | 你的時區，例如 `Asia/Taipei` |
    | 服務 → **啟用 SSH** | 勾選，使用密碼登入 |
 5. 寫入，完成後把 SD 卡插回 Pi，接上網路線開機。
 
@@ -140,32 +140,33 @@ cd ~/allsky-edge
 
 | 問題 | 說明 | 建議 |
 |------|------|------|
-| Station number | 站號，兩位數 | 管理者提供 |
-| Location code | 地點縮寫，小寫英數 | 管理者提供 |
+| Station number | 站號，兩位數 | 自訂，例如 `05` |
+| Location code | 地點縮寫，小寫英數 | 自訂，例如 `abcd` |
 | Site name | 站點全名／說明 | 自由填寫 |
-| Latitude / Longitude / Altitude | 經緯度（十進位度）、海拔（公尺） | **一定要填**，幾何校正會用到 |
+| Latitude / Longitude / Altitude | 經緯度（十進位度）、海拔（公尺） | **一定要填**，影像幾何校正會用到 |
 | Time zone | 時區 | `Asia/Taipei` |
 | Install date | 安裝日期 | 今天 |
 | Data root | 資料存放位置 | 預設（家目錄） |
-| existing (legacy-named) station? | 是否為 2026 年前的舊站 | 新站 `no` |
-| Days of data kept on the Pi | Pi 上保留天數 | `7` |
+| folder name without the _01 suffix? | 第 1 台相機資料夾不加 `_01` | 新站 `no` |
+| Days of data kept on the Pi | Pi 上保留天數，`0`＝永不刪 | 有同步 `7`；不同步會自動設為 `0` |
 | Camera numbers | 這站有幾台相機 | `1`；兩台填 `1 2` |
 | rpicam index | 相機在 Pi 上的編號 | 預設 |
 | lens | 鏡頭型號（選單） | 依實際鏡頭 |
 | Exposure classes | 曝光檔位 `名稱:微秒` | 預設 `S:200 L:8000000`（200µs 與 8s） |
-| Analogue gain / White balance | 增益、白平衡 | 留空＝自動（與歷史資料一致） |
+| Analogue gain / White balance | 增益、白平衡 | 留空＝自動 |
 | Preview format | 預覽圖格式 | `jpg` |
 | Capture interval | 拍攝間隔（分鐘） | `10` |
-| Delete all-black/all-white frames? | 上傳前刪除廢檔 | `yes`（校正前只標記，不會刪） |
-| cia server Syncthing Device ID | cia 的裝置 ID | 管理者提供 |
-| Does this site need Tailscale? | 校園網路擋 Syncthing 時才需要 | 見第 8 節 |
+| Delete all-black/all-white frames? | 刪除全黑／全白廢檔 | `yes`（校正前只標記，不會刪） |
+| Send data to a receiving server? | 是否同步到伺服器 | 有伺服器 `yes`，否則 `no` |
+| Receiving server's Syncthing Device ID | 伺服器的裝置 ID | 見第 8 節 |
+| Reach the server through Tailscale? | 網路擋住 Syncthing 時 | 見第 9 節 |
 | Set up Raspberry Pi Connect? | 遠端連線 | `yes` |
 
 安裝程式會自動完成：
-- 安裝 Docker、Syncthing（與 Tailscale、Raspberry Pi Connect，若選擇）
+- 安裝 Docker（與 Syncthing、Tailscale、Raspberry Pi Connect，若選擇）
 - 設定時區、啟用 NTP 校時
 - 下載清洗工具映像 `allsky-cull`
-- Syncthing：加入 cia 裝置、建立 sendonly 同步資料夾並分享給 cia
+- （同步時）Syncthing：加入伺服器裝置、建立 Send Only 資料夾並分享給伺服器
 - 建立自動排程（拍攝每 10 分鐘、監控常駐、清理每天）
 - 產生站點資訊檔 `_station/site.yaml`
 
@@ -174,7 +175,7 @@ cd ~/allsky-edge
  This device ID : XXXXXXX-XXXXXXX-...
  Streams       : allsky05abcd_01
 ```
-**把這兩行傳給管理者**，進行第 9 節的 cia 端核准。
+有同步時，用這兩行到伺服器上完成第 8 節的設定。
 
 > 設定檔在 `~/.config/allsky-edge/site.conf`。之後要改設定，可以直接重跑 `./install.sh`
 > （上次的答案會變成預設值）。
@@ -186,7 +187,8 @@ cd ~/allsky-edge
 
 安裝程式選 `yes` 時會自動安裝並執行登入，畫面會出現一個網址：
 
-1. 用瀏覽器開啟該網址，以**實驗室共用帳號**登入 Raspberry Pi ID（帳號向管理者索取）。
+1. 用瀏覽器開啟該網址，以你的 **Raspberry Pi ID** 登入（沒有帳號可以當場免費註冊）。
+   多台站點建議共用同一個帳號，方便集中管理。
 2. 之後在任何地方打開 <https://connect.raspberrypi.com>，同一個帳號登入，就能看到這台 Pi：
    - **Remote shell**：瀏覽器裡的終端機
    - **Screen sharing**：桌面畫面（桌面版 OS 才有），對焦時使用
@@ -196,58 +198,52 @@ cd ~/allsky-edge
 
 ---
 
-## 8. Tailscale（受限網路的站點才需要）
+## 8. 設定接收伺服器（選用）
 
-部分站點在校園網路內，防火牆會擋住 Syncthing 的連線，這時讓 Pi 加入 Tailscale 虛擬網路，
-直接連到 cia 的 Tailscale 位址。
+資料會以 Syncthing 從 Pi（**Send Only**）送到伺服器（建議設為 **Receive Only**）。
+伺服器可以是任何裝了 [Syncthing](https://syncthing.net/) 的 Linux／Windows／macOS 電腦或 NAS。
 
-- 安裝時回答 `Does this site need Tailscale?` → `yes`
-- 輸入 **cia 的 Tailscale IP**（管理者提供）
-- 詢問 auth key 時：
-  - 有 key（管理者在 Tailscale 後台產生）→ 貼上，自動加入
-  - 沒有 → 直接 Enter，畫面會出現網址，用**實驗室共用帳號**登入核准
-- 確認：`tailscale status` 能看到 cia 伺服器
+**安裝前**：在伺服器的 Syncthing 網頁介面（預設 <http://127.0.0.1:8384>）
+→ 右上「動作 → 顯示 ID」，複製 **Device ID**，安裝時填入。
 
-不確定是否需要：先選 `no`，裝完 30 分鐘後在第 11 節驗收看 cia 是否連得上；連不上再重跑
-`./install.sh` 改成 `yes`。
+**安裝後**：伺服器的網頁介面會陸續跳出提示：
+1. 「新裝置 … 想要連線」→ **新增裝置**
+2. 「… 想要分享資料夾 allsky05abcd_01」→ **新增**，並設定：
+   - 資料夾路徑：自訂，例如 `/data/allsky/allsky05abcd_01`
+   - 進階 → 資料夾類型：**Receive Only**
+3. **忽略刪除（Ignore Delete）**：「動作 → 進階 → 資料夾 → allsky05abcd_01」勾選 **Ignore Delete**
+
+> ⚠️ **第 3 步很重要**：Pi 只保留 7 天、每天清理舊資料。伺服器若沒有勾選 Ignore Delete，
+> Pi 的清理會同步刪掉伺服器上的資料。
+
+也可以在伺服器上用指令完成（Syncthing 1.x／2.x 皆可）：
+```bash
+EDGE=<Pi 的 Device ID>; STREAM=allsky05abcd_01; DEST=/data/allsky
+syncthing cli config devices add --device-id "$EDGE" --name "$STREAM"
+syncthing cli config folders add --id "$STREAM" --label "$STREAM" --path "$DEST/$STREAM" --type receiveonly
+syncthing cli config folders "$STREAM" devices add --device-id "$EDGE"
+syncthing cli config folders "$STREAM" ignore-delete set true
+```
+（若 Syncthing 以其他使用者身分執行，在前面加 `sudo -u <該使用者> env HOME=<其家目錄>`。）
+
+一站多相機時，每個 stream 都要做一次步驟 2～3。
 
 ---
 
-## 9. cia 端核准（管理者）
+## 9. Tailscale（選用）
 
-> 這一節由**管理者**在 cia 伺服器上操作。伺服器位址、帳號與資料路徑見內部管理文件。
+學校或公司網路的防火牆可能擋住 Syncthing。這時讓 Pi 與伺服器都加入同一個
+[Tailscale](https://tailscale.com/) 虛擬網路，Pi 直接連到伺服器的 Tailscale 位址。
 
-收到站點傳來的 Device ID 與 stream 名稱後：
+- 伺服器先安裝 Tailscale 並登入，記下它的 Tailscale IP（`tailscale ip -4`）
+- 安裝時回答 `Reach the server through Tailscale?` → `yes`，輸入伺服器的 Tailscale IP
+- 詢問 auth key 時：
+  - 有 key（Tailscale 後台 → Settings → Keys 產生）→ 貼上，自動加入
+  - 沒有 → 直接 Enter，畫面會出現網址，用與伺服器**同一個 Tailscale 帳號**登入核准
+- 確認：`tailscale status` 能看到伺服器
 
-```bash
-ssh <管理者帳號>@<cia 伺服器>
-ST="sudo -u <執行 syncthing 的使用者> env HOME=<該使用者家目錄> syncthing cli"
-EDGE=<站點的 Device ID>
-STREAM=<stream 名稱，例如 allsky05abcd_01>
-DEST=<cia 上的資料根目錄>
-
-# 1) 加入站點裝置
-$ST config devices add --device-id "$EDGE" --name "$STREAM"
-
-# 2) 建立接收資料夾（ID 必須與站點相同 = stream 名稱）
-$ST config folders add --id "$STREAM" --label "$STREAM" \
-    --path "$DEST/$STREAM" --type receiveonly
-$ST config folders "$STREAM" devices add --device-id "$EDGE"
-
-# 3) 與現有站點資料夾設定一致（見下方說明）
-$ST config folders "$STREAM" ignore-delete set true
-
-# 4) 確認
-$ST config folders "$STREAM" paused get     # false
-$ST show connections | grep -A3 "$EDGE"     # connected: true（可能需要幾分鐘）
-```
-
-- 一站多相機時，每個 stream 重複步驟 2～3，裝置只要加一次。
-- 使用 Tailscale 的站點：若連線不穩，可再固定站點位址
-  `$ST config devices "$EDGE" addresses add tcp://<站點 Tailscale IP>:22000`。
-- **ignore-delete**：Pi 只保留 7 天、每天清理舊資料。cia 必須「忽略刪除」，
-  否則 Pi 的清理會同步刪掉 cia 上的資料。**新增前先確認現有站點的設定**：
-  `$ST config folders <現有站點的資料夾 ID> ignore-delete get`，新資料夾與它一致。
+不確定是否需要：先選 `no`，裝完 30 分鐘後在第 11 節驗收看是否連得上；連不上再重跑
+`./install.sh` 改成 `yes`。
 
 ---
 
@@ -299,8 +295,9 @@ allsky-cleanup.timer    : active
 - [ ] `ls ~/allsky05abcd_01/$(date +%Y%m)/$(date +%d)/AllSkyImage/L/` 有 `.dng` 與 `.jpg`
 - [ ] `tail ~/allsky05abcd_01/logs/allsky_$(date +%Y%m%d).log` 沒有 ERROR
 - [ ] `timedatectl` 顯示 `System clock synchronized: yes`
-- [ ] 管理者確認 cia 上 `<資料根目錄>/<stream>/` 有收到檔案
-- [ ] `allsky-edge monitor --once` 有輸出 `st_cia_connected ... 1`
+- 有同步時：
+  - [ ] 伺服器的資料夾有收到檔案
+  - [ ] `allsky-edge monitor --once` 有輸出 `st_server_connected ... 1`
 
 ---
 
@@ -309,13 +306,13 @@ allsky-cleanup.timer    : active
 每台相機的讀取雜訊不同，「全黑」門檻 `thr_black` 要**逐台校正**。
 **校正前只會標記、不會刪除任何檔案**，所以新站可以放心先跑。
 
-- **新站**：至少跑滿 **2 個晚上**後執行
+- 至少跑滿 **2 個晚上**後執行：
   ```bash
   allsky-edge calibrate --camera 1
   # 成功會顯示：Culling is now ACTIVE for allsky05abcd_01 (thr_black=...)
   ```
   夜間樣本不足時會拒絕啟用，再多等幾天重試即可。
-- **已在 cia 校正過的舊站**：直接套用 cia 上校正好的值（向管理者索取）
+- 已知門檻值（例如同型相機已校正過）：
   ```bash
   allsky-edge set-thr --camera 1 --thr 150
   ```
@@ -326,34 +323,7 @@ allsky-cleanup.timer    : active
 
 ---
 
-## 13. 現役站升級
-
-舊站使用 `allsky_capture_sync.sh` + cron。升級步驟：
-
-```bash
-# 1) 備份舊腳本與排程
-cp ~/allsky_capture_sync.sh ~/allsky_capture_sync.sh.bak
-crontab -l > ~/crontab.bak
-
-# 2) 安裝
-git clone https://github.com/LettaTW/allsky-edge.git ~/allsky-edge
-cd ~/allsky-edge && ./install.sh
-#   - 站號、地點縮寫填原本的值
-#   - "existing (legacy-named) station?" → yes（資料夾維持原名，不加 _01）
-#   - Exposure classes 填原腳本實際使用的值
-#   - cia Device ID 照填；既有的同步資料夾會被沿用，cia 端不必再核准
-```
-安裝程式會自動停用舊的 cron 行（備份在 `~/.config/allsky-edge/crontab.bak.*`）。
-
-**回退**（新版有問題時）：
-```bash
-sudo systemctl disable --now allsky-capture.timer allsky-monitor.service allsky-cleanup.timer
-crontab ~/crontab.bak
-```
-
----
-
-## 14. 日常維運與疑難排解
+## 13. 日常維運與疑難排解
 
 **更新程式**
 ```bash
@@ -371,19 +341,25 @@ cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages
 | `journalctl -u allsky-capture -n 50` | 拍攝程式的系統 log |
 | `systemctl list-timers 'allsky*'` | 下次執行時間 |
 
+**停用／移除**
+```bash
+sudo systemctl disable --now allsky-capture.timer allsky-monitor.service allsky-cleanup.timer
+```
+（資料與設定不會被刪除。）
+
 **疑難排解**
 | 症狀 | 檢查 |
 |------|------|
 | `capture_status: error`、log 有 `no cameras available` | 排線是否插好、`rpicam-hello --list-cameras`；對焦程式是否還開著 |
 | `cull_label: ERROR` | `docker images` 有沒有 allsky-cull；`groups` 是否含 docker（重新登入） |
 | 時間不對 | `timedatectl`；`sudo timedatectl set-ntp true` |
-| cia 收不到 | `allsky-edge monitor --once` 看 `st_cia_connected`；校園網路考慮第 8 節 Tailscale |
-| 磁碟快滿（log 有 WARN Disk usage） | cia 是否斷線太久；`BUFFER_DAYS` 是否太大 |
+| 伺服器收不到 | `allsky-edge monitor --once` 看 `st_server_connected`；伺服器是否已接受裝置與資料夾（第 8 節）；網路受限考慮第 9 節 |
+| 磁碟快滿（log 有 WARN Disk usage） | 伺服器是否斷線太久；`BUFFER_DAYS` 是否太大；不同步時要自行搬走資料 |
 | 長曝 timeout | 曝光時間是否超過拍攝間隔；`journalctl -u allsky-capture` |
 
 ---
 
-## 15. 附錄
+## 14. 附錄
 
 **Pi 上的目錄**
 ```
@@ -391,7 +367,7 @@ cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages
 ~/.config/allsky-edge/site.conf    本站設定（不進 git）
 ~/.config/allsky-edge/camera_calib.csv  清洗門檻
 ~/.allsky-staging/                 暫存區（拍完、清洗前）
-~/<stream>/                        Syncthing 同步資料夾
+~/<stream>/                        資料夾（同步時即 Syncthing 資料夾）
   YYYYMM/DD/AllSkyImage/{S,L}/     影像 .dng + 預覽
   YYYYMM/DD/AllSkyImage/culled/    被刪影格縮圖
   YYYYMM/DD/frames_YYYYMMDD.jsonl  影格紀錄

@@ -28,17 +28,22 @@ DEFAULTS = {
     "PREVIEW_FORMAT": "jpg",        # jpg | png
     "CAPTURE_INTERVAL_MIN": "10",
     "EXPOSURE_GAP_S": "2",
-    "BUFFER_DAYS": "7",
+    "BUFFER_DAYS": "7",             # days kept on the Pi; 0 = never delete (use when not syncing)
     "CULL_ENABLED": "yes",
     "CULL_IMAGE": "ghcr.io/lettatw/allsky-cull:latest",
     "MONITOR_SYS_INTERVAL": "60",
     "MONITOR_CLOCK_INTERVAL": "300",
     "MONITOR_SYNC_INTERVAL": "300",
     "DISK_WARN_PCT": "90",
-    "CIA_DEVICE_ID": "",
-    "CIA_ADDRESS": "",              # e.g. tcp://<tailscale-ip>:22000 ; empty = dynamic
+    "SYNC_ENABLED": "yes",          # send data to a receiving server with Syncthing
+    "SERVER_NAME": "allsky-server",
+    "SERVER_DEVICE_ID": "",
+    "SERVER_ADDRESS": "",           # e.g. tcp://<tailscale-ip>:22000 ; empty = dynamic
     "USE_TAILSCALE": "no",
 }
+
+# pre-0.2 key names still accepted
+LEGACY_KEYS = {"CIA_DEVICE_ID": "SERVER_DEVICE_ID", "CIA_ADDRESS": "SERVER_ADDRESS"}
 
 
 def parse_conf(path):
@@ -67,7 +72,11 @@ class Config:
     def __init__(self, path=CONF_PATH):
         self.path = path
         self.raw = dict(DEFAULTS)
-        self.raw.update(parse_conf(path))
+        conf = parse_conf(path)
+        for old, new in LEGACY_KEYS.items():
+            if conf.get(old) and not conf.get(new):
+                conf[new] = conf[old]
+        self.raw.update(conf)
 
     def get(self, key, default=None):
         v = self.raw.get(key, default)

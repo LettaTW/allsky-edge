@@ -115,32 +115,35 @@ def read_sync(cfg):
     out = []
     rc, txt, _ = run(["ip", "route", "show", "default"], timeout=5)
     out.append(("net_default_route", 1 if (rc == 0 and txt.strip()) else 0, "bool", None))
-    cia = cfg.get("CIA_DEVICE_ID")
-    conns = _ST.get("/rest/system/connections")
-    if conns is None:
+    srv = cfg.get("SERVER_DEVICE_ID") if cfg.getbool("SYNC_ENABLED") else None
+    conns = _ST.get("/rest/system/connections") if cfg.getbool("SYNC_ENABLED") else None
+    if not cfg.getbool("SYNC_ENABLED"):
+        pass
+    elif conns is None:
         out.append(("st_api_ok", 0, "bool", None))
     else:
         out.append(("st_api_ok", 1, "bool", None))
-        if cia:
-            c = conns.get("connections", {}).get(cia, {})
-            out.append(("st_cia_connected", 1 if c.get("connected") else 0, "bool", c.get("type") or None))
+        if srv:
+            c = conns.get("connections", {}).get(srv, {})
+            out.append(("st_server_connected", 1 if c.get("connected") else 0, "bool", c.get("type") or None))
             stats = _ST.get("/rest/stats/device") or {}
-            last = stats.get(cia, {}).get("lastSeen")
+            last = stats.get(srv, {}).get("lastSeen")
             if last and not last.startswith("1970"):
                 try:
                     from datetime import datetime
                     t = datetime.fromisoformat(re.sub(r"(\.\d{6})\d*", r"\1", last.replace("Z", "+00:00")))
-                    out.append(("st_cia_last_seen_s", int(time.time() - t.timestamp()), "s", None))
+                    out.append(("st_server_last_seen_s", int(time.time() - t.timestamp()), "s", None))
                 except ValueError:
                     pass
+
         cfgjs = _ST.get("/rest/config/folders") or []
         root = os.path.normpath(cfg.get("DATA_ROOT"))
         for f in cfgjs:
             if os.path.normpath(os.path.dirname(os.path.normpath(f.get("path", "")))) != root:
                 continue
             label = f.get("label") or f.get("id")
-            if cia:
-                comp = _ST.get(f"/rest/db/completion?folder={f['id']}&device={cia}")
+            if srv:
+                comp = _ST.get(f"/rest/db/completion?folder={f['id']}&device={srv}")
                 if comp:
                     out.append(("st_completion_pct", round(comp.get("completion", 0), 2), "%", label))
                     out.append(("st_need_bytes", comp.get("needBytes", 0), "B", label))
@@ -191,7 +194,12 @@ def sample_once(cfg, names=None, log=None):
                    "value": value, "unit": unit}
             if tag is not None:
                 row["tag"] = tag
-            append_jsonl(os.path.join(tdir, f"telemetry_{ts:%Y%m%d}.jsonl"), row)
+            try:
+                append_jsonl(os.path.join(tdir, f"telemetry_{ts:%Y%m%d}.jsonl"), row)
+            except OSError as e:   # e.g. disk full / permissions: keep monitoring
+                if log:
+                    log("ERROR", "MONITOR", f"cannot write telemetry: {e}")
+                log = None          # report once per sample
             rows.append(row)
     return rows
 
@@ -210,8 +218,8 @@ def check_alerts(cfg, rows, log, state):
                  f"({r['value']}%). Please check retention settings!")
         if r["metric"] == "ntp_synced" and r["value"] == 0:
             warn("ntp", "Clock is not NTP-synchronized.")
-        if r["metric"] == "st_cia_last_seen_s" and r["value"] > 6 * 3600:
-            warn("cia", f"cia server not seen for {r['value'] // 3600} h (Syncthing).")
+        if r["metric"] == "st_server_last_seen_s" and r["value"] > 6 * 3600:
+            warn("server", f"Receiving server not seen for {r['value'] // 3600} h (Syncthing).")
 
 
 def main(args=None):

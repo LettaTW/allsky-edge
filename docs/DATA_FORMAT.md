@@ -1,7 +1,7 @@
 # Data format
 
-Everything an edge station produces lives in its Syncthing folder(s) and is mirrored to the
-cia server. All JSON timestamps are ISO 8601 with UTC offset (e.g. `2026-12-02T10:30:00+08:00`).
+Everything an edge station produces lives in its Syncthing folder(s) and, when sync is enabled, is mirrored to the
+receiving server. All JSON timestamps are ISO 8601 with UTC offset (e.g. `2026-12-02T10:30:00+08:00`).
 
 ## Naming
 
@@ -72,7 +72,7 @@ Long format: one measurement per line. Each sensor has its own sampling interval
 |--------|---------|
 | `<site>.sys` | `cpu_temp_c`, `load1/5/15`, `mem_used_pct`, `disk_used_pct`, `disk_free_gb`, `uptime_s`, `throttled_flags` |
 | `<site>.clock` | `ntp_synced`, `ntp_offset_ms`, `ntp_server_ok` (tag = server) |
-| `<site>.sync` | `net_default_route`, `st_api_ok`, `st_cia_connected` (tag = connection type), `st_cia_last_seen_s`, `st_completion_pct`, `st_need_bytes`, `st_local_bytes`, `st_errors` (tag = folder), `tailscale_up` |
+| `<site>.sync` | `net_default_route`, `st_api_ok`, `st_server_connected` (tag = connection type), `st_server_last_seen_s`, `st_completion_pct`, `st_need_bytes`, `st_local_bytes`, `st_errors` (tag = folder), `tailscale_up` |
 
 Booleans are stored as 0/1. `tag` is optional.
 

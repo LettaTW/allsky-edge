@@ -74,9 +74,9 @@ STAGING_ROOT="${STAGING_ROOT:-$HOME/.allsky-staging}"
 if [ -z "${LEGACY_NAMING:-}" ]; then
   if [ -d "$DATA_ROOT/$SITE_ID" ]; then LEGACY_NAMING=yes; else LEGACY_NAMING=no; fi
 fi
-echo "    Existing stations created before 2026 use '$SITE_ID' (no _01 suffix); new stations use '${SITE_ID}_01'."
-ask_yn LEGACY_NAMING "Is this an existing (legacy-named) station?" "$LEGACY_NAMING"
-ask BUFFER_DAYS "Days of data kept on the Pi" "${BUFFER_DAYS:-7}"
+echo "    Camera 1 data folder: '${SITE_ID}_01' (default) or '$SITE_ID' (no suffix, for older stations)."
+ask_yn LEGACY_NAMING "Use the folder name without the _01 suffix (older station)?" "$LEGACY_NAMING"
+ask BUFFER_DAYS "Days of data kept on the Pi (0 = never delete)" "${BUFFER_DAYS:-7}"
 
 c_info "Cameras"
 ask CAMERAS "Camera numbers on this station (space separated)" "${CAMERAS:-1}"
@@ -103,14 +103,26 @@ ask CAPTURE_INTERVAL_MIN "Capture interval (minutes, divides 60)" "${CAPTURE_INT
 ask_yn CULL_ENABLED "Delete all-black/all-white frames before upload (after calibration)?" "${CULL_ENABLED:-yes}"
 CULL_IMAGE="${CULL_IMAGE:-ghcr.io/lettatw/allsky-cull:latest}"
 
-c_info "Sync (Syncthing -> cia server)"
-ask CIA_DEVICE_ID "cia server Syncthing Device ID (ask the administrator)" "${CIA_DEVICE_ID:-}"
-ask_yn USE_TAILSCALE "Does this site need Tailscale (restricted campus network)?" "${USE_TAILSCALE:-no}"
-if [ "$USE_TAILSCALE" = yes ]; then
-  ask CIA_TS_IP "cia server Tailscale IP (ask the administrator)" "$(echo "${CIA_ADDRESS:-}" | sed -E 's#tcp://([^:]+):.*#\1#')"
-  CIA_ADDRESS="${CIA_TS_IP:+tcp://$CIA_TS_IP:22000}"
+c_info "Sync (Syncthing -> receiving server)"
+SERVER_DEVICE_ID="${SERVER_DEVICE_ID:-${CIA_DEVICE_ID:-}}"   # pre-0.2 key names
+SERVER_ADDRESS="${SERVER_ADDRESS:-${CIA_ADDRESS:-}}"
+ask_yn SYNC_ENABLED "Send data to a receiving server with Syncthing?" "${SYNC_ENABLED:-yes}"
+if [ "$SYNC_ENABLED" = yes ]; then
+  ask SERVER_DEVICE_ID "Receiving server's Syncthing Device ID" "${SERVER_DEVICE_ID:-}"
+  ask SERVER_NAME "Receiving server name (label only)" "${SERVER_NAME:-allsky-server}"
+  ask_yn USE_TAILSCALE "Reach the server through Tailscale (network blocks Syncthing)?" "${USE_TAILSCALE:-no}"
+  if [ "$USE_TAILSCALE" = yes ]; then
+    ask SRV_TS_IP "Receiving server's Tailscale IP" "$(echo "${SERVER_ADDRESS:-}" | sed -E 's#tcp://([^:]+):.*#\1#')"
+    SERVER_ADDRESS="${SRV_TS_IP:+tcp://$SRV_TS_IP:22000}"
+  else
+    ask SERVER_ADDRESS "Server fixed address, e.g. tcp://host:22000 (empty = automatic discovery)" "${SERVER_ADDRESS:-}"
+  fi
 else
-  ask CIA_ADDRESS "cia fixed address (empty = automatic discovery)" "${CIA_ADDRESS:-}"
+  USE_TAILSCALE=no
+  if [ "${BUFFER_DAYS:-7}" != 0 ]; then
+    c_warn "Without sync, the Pi is the only copy. Retention is set to 0 (never delete)."
+    BUFFER_DAYS=0
+  fi
 fi
 ask_yn USE_PI_CONNECT "Set up Raspberry Pi Connect for remote access?" "${USE_PI_CONNECT:-yes}"
 
@@ -128,7 +140,7 @@ q() { printf '%q' "$1"; }
   done
   for k in EXPOSURES GAIN AWB PREVIEW_FORMAT CAPTURE_INTERVAL_MIN EXPOSURE_GAP_S CULL_ENABLED CULL_IMAGE \
            MONITOR_SYS_INTERVAL MONITOR_CLOCK_INTERVAL MONITOR_SYNC_INTERVAL DISK_WARN_PCT \
-           CIA_DEVICE_ID CIA_ADDRESS USE_TAILSCALE USE_PI_CONNECT; do
+           SYNC_ENABLED SERVER_NAME SERVER_DEVICE_ID SERVER_ADDRESS USE_TAILSCALE USE_PI_CONNECT; do
     if [ -n "${!k-}" ]; then echo "$k=$(q "${!k}")"; fi
   done
 } > "$CONF.new"
@@ -160,7 +172,7 @@ if [ "$SKIP_PKG" = 0 ]; then
   fi
   sudo usermod -aG docker "$USER"
 
-  if ! command -v syncthing >/dev/null; then
+  if [ "$SYNC_ENABLED" = yes ] && ! command -v syncthing >/dev/null; then
     c_info "Syncthing"
     sudo mkdir -p /etc/apt/keyrings
     sudo curl -fsSL -o /etc/apt/keyrings/syncthing-archive-keyring.gpg https://syncthing.net/release-key.gpg
@@ -189,16 +201,18 @@ if [ "$CULL_ENABLED" = yes ]; then
 fi
 
 # ------------------------------------------------------------------ syncthing service
+sudo loginctl enable-linger "$USER" || true
+MY_ID=""
+if [ "$SYNC_ENABLED" = yes ]; then
 c_info "Syncthing service"
 if pgrep -u "$USER" -x syncthing >/dev/null; then
   echo "    syncthing already running for $USER"
 else
   sudo systemctl enable --now "syncthing@$USER.service"
 fi
-sudo loginctl enable-linger "$USER" || true
 
 if [ "$USE_TAILSCALE" = yes ]; then
-  c_info "Tailscale login (lab shared account)"
+  c_info "Tailscale login"
   if ! tailscale status >/dev/null 2>&1; then
     read -r -s -p "Tailscale auth key (empty = log in via URL): " TS_KEY || true; echo
     sudo tailscale up --hostname="$SITE_ID" ${TS_KEY:+--auth-key="$TS_KEY"}
@@ -208,11 +222,12 @@ if [ "$USE_TAILSCALE" = yes ]; then
   fi
 fi
 
-mkdir -p "$STAGING_ROOT"
 ST_OUT="$("$REPO/bin/allsky-edge" syncthing-setup 2>&1)" || c_warn "Syncthing setup incomplete"
 echo "$ST_OUT" | sed 's/^/    /'
 MY_ID="$(echo "$ST_OUT" | sed -n 's/^MY_DEVICE_ID=//p')"
 [ -n "$MY_ID" ] || MY_ID="$("$REPO/bin/allsky-edge" syncthing-setup --print-id 2>/dev/null || true)"
+fi
+mkdir -p "$STAGING_ROOT"
 
 # ------------------------------------------------------------------ Raspberry Pi Connect
 if [ "$USE_PI_CONNECT" = yes ] && [ "$SKIP_PKG" = 0 ]; then
@@ -259,12 +274,13 @@ cat <<EOF
 =====================================================================
  allsky-edge installed for $SITE_ID
 =====================================================================
- This device ID : ${MY_ID:-<unknown - run: allsky-edge syncthing-setup --print-id>}
+ Sync          : $SYNC_ENABLED
+ This device ID : ${MY_ID:-<sync off, or run: allsky-edge syncthing-setup --print-id>}
  Streams       : $STREAMS
  Next capture  : $(systemctl list-timers allsky-capture.timer --no-legend 2>/dev/null | awk '{print $1, $2, $3}')
 
- Send the device ID and stream names to the administrator to approve on cia
- (docs/INSTALL.zh-TW.md, "cia 端核准").
+ Sync on: accept this device and the stream folders on the receiving server
+ (docs/INSTALL.zh-TW.md, "設定接收伺服器").
 
  Culling stays in MARK-ONLY mode until the camera is calibrated:
    after >= 2 nights:  allsky-edge calibrate --camera 1

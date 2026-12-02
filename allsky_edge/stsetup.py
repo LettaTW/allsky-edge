@@ -1,11 +1,11 @@
 """Edge-side Syncthing setup via REST (used by install.sh; idempotent).
 
-- add / update the cia device (optional fixed address, e.g. its Tailscale IP)
+- add / update the receiving-server device (optional fixed address, e.g. its Tailscale IP)
 - for every stream: create a sendonly folder (id = stream name) or reuse an
-  existing folder with the same path (legacy stations), and share it with cia
+  existing folder with the same path (legacy stations), and share it with the server
 - print this device's ID
 
-cia side is approved manually by the administrator (see docs/INSTALL.zh-TW.md).
+The server side accepts the device and folders (see docs/INSTALL.zh-TW.md).
 """
 import argparse
 import json
@@ -54,21 +54,21 @@ def main(argv=None):
     if a.print_id:
         print(my_id)
         return 0
-    cia = cfg.get("CIA_DEVICE_ID")
-    if not cia:
-        print("CIA_DEVICE_ID empty - skipping pairing. Device ID:", my_id)
+    srv = cfg.get("SERVER_DEVICE_ID")
+    if not srv:
+        print("SERVER_DEVICE_ID empty - skipping pairing. Device ID:", my_id)
         return 1
-    addrs = [cfg.get("CIA_ADDRESS"), "dynamic"] if cfg.get("CIA_ADDRESS") else ["dynamic"]
+    addrs = [cfg.get("SERVER_ADDRESS"), "dynamic"] if cfg.get("SERVER_ADDRESS") else ["dynamic"]
 
     devices = {d["deviceID"]: d for d in api.call("GET", "/rest/config/devices")}
-    if cia in devices:
-        api.call("PATCH", f"/rest/config/devices/{cia}", {"addresses": addrs})
-        print(f"cia device present; addresses={addrs}")
+    if srv in devices:
+        api.call("PATCH", f"/rest/config/devices/{srv}", {"addresses": addrs})
+        print(f"server device present; addresses={addrs}")
     else:
         dev = api.call("GET", "/rest/config/defaults/device")
-        dev.update(deviceID=cia, name="cia-allsky-server", addresses=addrs)
-        api.call("PUT", f"/rest/config/devices/{cia}", dev)
-        print(f"cia device added; addresses={addrs}")
+        dev.update(deviceID=srv, name=cfg.get("SERVER_NAME", "allsky-server"), addresses=addrs)
+        api.call("PUT", f"/rest/config/devices/{srv}", dev)
+        print(f"server device added; addresses={addrs}")
 
     folders = api.call("GET", "/rest/config/folders")
     for n in cfg.cameras:
@@ -81,8 +81,8 @@ def main(argv=None):
                     == os.path.normpath(path)), None)
         if hit:
             ids = {d["deviceID"] for d in hit["devices"]}
-            if cia not in ids:
-                hit["devices"].append({"deviceID": cia, "introducedBy": "", "encryptionPassword": ""})
+            if srv not in ids:
+                hit["devices"].append({"deviceID": srv, "introducedBy": "", "encryptionPassword": ""})
                 api.call("PATCH", f"/rest/config/folders/{hit['id']}", {"devices": hit["devices"]})
             if hit.get("paused"):
                 print(f"  ! folder {hit['id']} is PAUSED")
@@ -91,7 +91,7 @@ def main(argv=None):
             f = api.call("GET", "/rest/config/defaults/folder")
             f.update(id=stream, label=stream, path=path, type="sendonly",
                      devices=[{"deviceID": my_id, "introducedBy": "", "encryptionPassword": ""},
-                              {"deviceID": cia, "introducedBy": "", "encryptionPassword": ""}],
+                              {"deviceID": srv, "introducedBy": "", "encryptionPassword": ""}],
                      rescanIntervalS=3600, fsWatcherEnabled=True)
             api.call("PUT", f"/rest/config/folders/{stream}", f)
             print(f"folder created: id={stream} type=sendonly path={path}")

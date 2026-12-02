@@ -55,6 +55,8 @@ def clean_stream(stream_dir, cutoff, log, dry=False):
 def main(args=None):
     cfg = Config()
     days = cfg.getint("BUFFER_DAYS", 7)
+    if days <= 0:
+        return 0   # retention disabled: keep everything
     cutoff = dt.date.today() - dt.timedelta(days=days)
     dry = bool(args and getattr(args, "dry_run", False))
     for n in cfg.cameras:

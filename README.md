@@ -2,13 +2,17 @@
 
 Edge software for AllSky all-sky camera stations (Raspberry Pi + Raspberry Pi camera).
 
+Developed and maintained by **&lt;Lab name&gt;**, &lt;Department&gt;, &lt;University&gt;.
+Questions and bug reports: [GitHub Issues](https://github.com/LettaTW/allsky-edge/issues).
+
 - **Capture** – short and long exposures every 10 minutes (DNG raw + JPG/PNG preview), via `rpicam-still`
 - **Cull before upload** – all-black / all-white frames are detected with
   [allsky-cull](https://github.com/LettaTW/allsky-cull) and deleted *before* they are synced;
   a small thumbnail and a metadata row are kept for auditing
 - **Metadata** – one JSON line per frame (actual exposure, gain, sensor temperature, cull statistics, …)
 - **Monitoring** – system, clock (NTP) and sync (Syncthing / Tailscale) telemetry, each sensor with its own interval
-- **Sync** – Syncthing send-only folders to the central server; optional Tailscale for restricted networks
+- **Sync (optional)** – Syncthing send-only folders to your receiving server; optional Tailscale for
+  restricted networks. Without sync, data simply stays on the Pi
 - **One-command install** – interactive `install.sh`, systemd timers/services, re-runnable
 
 📖 **Installation manual (Traditional Chinese): [docs/INSTALL.zh-TW.md](docs/INSTALL.zh-TW.md)**
@@ -56,7 +60,7 @@ Cameras without a calibration entry are **marked only, never deleted**.
 | `allsky-edge calibrate --camera N` | estimate the cull threshold from buffered frames |
 | `allsky-edge set-thr --camera N --thr V` / `--remove` | set / remove a threshold manually |
 | `allsky-edge site-info` | regenerate `_station/site.yaml` |
-| `allsky-edge syncthing-setup` | pair with the central server, create/share folders |
+| `allsky-edge syncthing-setup` | pair with the receiving server, create/share folders |
 | `allsky-focus` | live preview + space-bar capture for focusing (pauses the schedule) |
 
 ## Configuration
@@ -87,3 +91,11 @@ FAKE_SAMPLES=/path/to/samples CULL_IMAGE=allsky-cull:test tests/e2e.sh
 ```
 
 `FAKE_SAMPLES` must contain `Del_Black`, `Del_White`, `Keep1`, `Keep2`, `Keep3` as `.dng` + `.jpg`.
+
+## Acknowledgements
+
+Developed at &lt;Lab name&gt;, &lt;Department&gt;, &lt;University&gt;.
+
+## License
+
+To be decided. Until a license is added, all rights are reserved.

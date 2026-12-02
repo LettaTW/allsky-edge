@@ -7,7 +7,7 @@
 INST_NUM="05"                 # station number
 LOCATION="xxxx"               # location code  -> site_id = allsky05xxxx
 SITE_NAME=""
-LATITUDE=""                   # decimal degrees (WGS84) - stays on the Pi / cia, never in git
+LATITUDE=""                   # decimal degrees (WGS84) - stays on the Pi / your server, never in git
 LONGITUDE=""
 ALTITUDE_M=""
 TIMEZONE="Asia/Taipei"
@@ -16,8 +16,8 @@ INSTALLED_AT=""               # YYYY-MM-DD
 # ---- storage ----
 DATA_ROOT="/home/<user>"      # Syncthing folders live at $DATA_ROOT/<stream>
 STAGING_ROOT="/home/<user>/.allsky-staging"   # must be on the same filesystem as DATA_ROOT
-LEGACY_NAMING="no"            # "yes" only for stations created before 2026 (camera 1 has no _01 suffix)
-BUFFER_DAYS=7                 # days kept on the Pi
+LEGACY_NAMING="no"            # "yes" = camera 1 folder has no _01 suffix (older stations)
+BUFFER_DAYS=7                 # days kept on the Pi (0 = never delete)
 
 # ---- cameras ----
 CAMERAS="1"                   # e.g. "1 2" for two cameras
@@ -46,6 +46,8 @@ MONITOR_SYNC_INTERVAL=300
 DISK_WARN_PCT=90
 
 # ---- sync ----
-CIA_DEVICE_ID=""              # ask the administrator
-CIA_ADDRESS=""                # empty = dynamic; Tailscale sites: tcp://<cia tailscale ip>:22000
+SYNC_ENABLED="yes"            # no = keep data on the Pi only (then set BUFFER_DAYS=0)
+SERVER_NAME="allsky-server"   # label for the receiving server
+SERVER_DEVICE_ID=""           # receiving server Syncthing Device ID
+SERVER_ADDRESS=""             # empty = dynamic; Tailscale: tcp://<server tailscale ip>:22000
 USE_TAILSCALE="no"
