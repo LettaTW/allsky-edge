@@ -1,15 +1,61 @@
 #!/usr/bin/env bash
 # allsky-focus: live preview + [SPACE] to capture, for focusing / alignment.
 # Pauses the scheduled capture while running (the camera can only be used by one process).
-#   allsky-focus [save_dir] [shutter_us] [gain]
-SAVE_DIR="${1:-$HOME/focus}"
-SHUTTER="${2:-30000}"
-GAIN="${3:-2.0}"
+#
+#   allsky-focus [-d DIR] [rpicam options...]
+#
+# Default camera settings = the FIRST exposure class of the station (e.g. S:200 -> --shutter 200),
+# with the station's GAIN / AWB (empty = auto). Override, in order of precedence:
+#   1. rpicam options on the command line   allsky-focus --shutter 1000 --gain 4
+#   2. FOCUS_ARGS in site.conf              FOCUS_ARGS="--shutter 1000 --gain 4"
+# Any rpicam option works (same syntax as rpicam-hello / rpicam-still). When options are given,
+# they replace the defaults entirely.
+#   -d DIR   where captures are saved (default ~/focus)
+
+CONF="${ALLSKY_CONF_DIR:-$HOME/.config/allsky-edge}/site.conf"
+SAVE_DIR="$HOME/focus"
+USER_ARGS=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -d|--dir) SAVE_DIR="$2"; shift 2 ;;
+        -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) USER_ARGS+=("$1"); shift ;;
+    esac
+done
+
+# ---- station settings (site.conf is written by install.sh with shell quoting)
+EXPOSURES="S:200"; GAIN=""; AWB=""; FOCUS_ARGS=""; CAM1_RPICAM_INDEX=0
+CAM1_EXPOSURES=""; CAM1_GAIN=""; CAM1_AWB=""
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+EXPOSURES="${CAM1_EXPOSURES:-$EXPOSURES}"; GAIN="${CAM1_GAIN:-$GAIN}"; AWB="${CAM1_AWB:-$AWB}"
+
+if [ ${#USER_ARGS[@]} -gt 0 ]; then
+    CAM_ARGS=("${USER_ARGS[@]}"); SRC="command line"
+elif [ -n "$FOCUS_ARGS" ]; then
+    read -r -a CAM_ARGS <<< "$FOCUS_ARGS"; SRC="FOCUS_ARGS in site.conf"
+else
+    first="${EXPOSURES%% *}"            # e.g. S:200
+    CAM_ARGS=(--shutter "${first#*:}")
+    [ -n "$GAIN" ] && CAM_ARGS+=(--gain "$GAIN")
+    [ -n "$AWB" ]  && CAM_ARGS+=(--awb "$AWB")
+    SRC="station exposure class ${first%%:*} (gain/awb ${GAIN:-auto}/${AWB:-auto})"
+fi
+# camera index unless the user chose one
+[[ " ${CAM_ARGS[*]} " == *" --camera "* ]] || CAM_ARGS+=(--camera "$CAM1_RPICAM_INDEX")
+# exposures >= 1 s time out in rpicam-still unless -t 0 (same fix as the scheduled capture)
+STILL_EXTRA=()
+for ((i = 0; i < ${#CAM_ARGS[@]}; i++)); do
+    if [ "${CAM_ARGS[$i]}" = "--shutter" ] && [[ "${CAM_ARGS[$((i+1))]}" =~ ^[0-9]+$ ]] \
+       && [ "${CAM_ARGS[$((i+1))]}" -ge 1000000 ]; then STILL_EXTRA=(-t 0); fi
+done
+[[ " ${CAM_ARGS[*]} " == *" -t "* || " ${CAM_ARGS[*]} " == *" --timeout "* ]] && STILL_EXTRA=()
+
 COUNTER=1
 PREVIEW_PID=""
 TIMER_WAS_ACTIVE=0
-
 mkdir -p "$SAVE_DIR"
+while [ -e "$(printf "%s/image_%03d.png" "$SAVE_DIR" "$COUNTER")" ]; do ((COUNTER++)); done
 
 if systemctl is-active --quiet allsky-capture.timer 2>/dev/null; then
     TIMER_WAS_ACTIVE=1
@@ -20,7 +66,7 @@ if systemctl is-active --quiet allsky-capture.timer 2>/dev/null; then
 fi
 
 start_preview() {
-    rpicam-hello -t 0 --shutter "$SHUTTER" --awb daylight --gain "$GAIN" > /dev/null 2>&1 &
+    rpicam-hello -t 0 "${CAM_ARGS[@]}" > /dev/null 2>&1 &
     PREVIEW_PID=$!
 }
 
@@ -41,16 +87,22 @@ finish() {
 }
 trap finish EXIT
 
-echo "Focus tool. Save dir: $SAVE_DIR  shutter=${SHUTTER}us gain=$GAIN"
+echo "Focus tool. Save dir: $SAVE_DIR"
+echo "Settings ($SRC): ${CAM_ARGS[*]}"
 echo "[SPACE] capture   [q] quit"
 start_preview
+sleep 2
+if ! kill -0 "$PREVIEW_PID" 2>/dev/null; then
+    echo "Preview failed. Check the options with:  rpicam-hello -t 0 ${CAM_ARGS[*]}"
+    PREVIEW_PID=""
+fi
 IFS=
 while true; do
     read -r -s -n 1 key
     if [[ "$key" == " " ]]; then
         stop_preview
         FILENAME=$(printf "%s/image_%03d.png" "$SAVE_DIR" "$COUNTER")
-        if rpicam-still -n --shutter "$SHUTTER" --gain "$GAIN" --awb daylight -e png -r -o "$FILENAME"; then
+        if rpicam-still -n --immediate "${STILL_EXTRA[@]}" "${CAM_ARGS[@]}" -e png -r -o "$FILENAME"; then
             echo "Saved: $FILENAME (+ .dng)"
             ((COUNTER++))
         else

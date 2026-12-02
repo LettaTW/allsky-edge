@@ -29,6 +29,8 @@ EXPOSURES="S:200 L:8000000"   # <class>:<microseconds>, captured in this order
 GAIN=""                       # empty = auto (historical behaviour)
 AWB=""                        # empty = auto
 PREVIEW_FORMAT="jpg"          # jpg | png
+# FOCUS_ARGS="--shutter 1000 --gain 4"   # allsky-focus default; any rpicam option.
+#                                        # empty = first exposure class + GAIN/AWB above
 CAPTURE_INTERVAL_MIN=10
 EXPOSURE_GAP_S=2
 

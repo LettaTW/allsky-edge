@@ -252,9 +252,12 @@ syncthing cli config folders "$STREAM" ignore-delete set true
 對焦需要看即時畫面：用 Raspberry Pi Connect 的 **Screen sharing** 開桌面，打開終端機：
 
 ```bash
-allsky-focus              # 預設存到 ~/focus，曝光 30ms，增益 2.0
-allsky-focus ~/focus 20000 1.0   # 指定資料夾、曝光(µs)、增益
+allsky-focus                              # 預設：用本站短曝光參數（例 S:200 → 200µs，增益/白平衡同本站）
+allsky-focus --shutter 20000 --gain 1.0   # 參數語法和 rpicam-hello / rpicam-still 原生一樣
+allsky-focus -d ~/focus2 --shutter 8000000   # -d 指定存檔資料夾（預設 ~/focus）
 ```
+- 命令列有給 rpicam 參數時，**完全取代**預設參數；常用的參數可以寫進 `site.conf` 的 `FOCUS_ARGS="..."` 當預設
+- 啟動時會印出實際使用的參數；預覽開不起來會提示可直接測試的 `rpicam-hello` 指令
 - 會先**暫停自動拍攝**，結束時自動恢復
 - `空白鍵`：拍一張（PNG＋DNG）　`q`：離開
 - 調整鏡頭焦距，直到星點或遠方景物最銳利
