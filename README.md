@@ -2,7 +2,8 @@
 
 Edge software for AllSky all-sky camera stations (Raspberry Pi + Raspberry Pi camera).
 
-Developed and maintained by **&lt;Lab name&gt;**, &lt;Department&gt;, &lt;University&gt;.
+Developed and maintained by the **Communications and Intelligence for the Atmosphere (CIA) Lab**（智能通訊太空實驗室）,
+Department of Space Science and Engineering, National Central University, Taiwan.
 Questions and bug reports: [GitHub Issues](https://github.com/LettaTW/allsky-edge/issues).
 
 - **Capture** – short and long exposures every 10 minutes (DNG raw + JPG/PNG preview), via `rpicam-still`
@@ -94,8 +95,9 @@ FAKE_SAMPLES=/path/to/samples CULL_IMAGE=allsky-cull:test tests/e2e.sh
 
 ## Acknowledgements
 
-Developed at &lt;Lab name&gt;, &lt;Department&gt;, &lt;University&gt;.
+Developed at the Communications and Intelligence for the Atmosphere (CIA) Lab,
+Department of Space Science and Engineering, National Central University, Taiwan.
 
 ## License
 
-To be decided. Until a license is added, all rights are reserved.
+[MIT](LICENSE)

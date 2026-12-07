@@ -1,8 +1,9 @@
 # AllSky Edge 安裝手冊
 
 > 適用：Raspberry Pi（64-bit Raspberry Pi OS Bookworm 以上）＋ Raspberry Pi 相機
-> 對應版本：allsky-edge 0.2.x
-> 開發與維護：<實驗室名稱>
+> 對應版本：allsky-edge 0.3.x
+> 開發與維護：國立中央大學 太空科學與工程學系 智能通訊太空實驗室（Communications and Intelligence for the Atmosphere, CIA Lab）
+> 授權：MIT
 > 問題回報：[GitHub Issues](https://github.com/LettaTW/allsky-edge/issues)
 > English overview: [README.md](../README.md)
 
