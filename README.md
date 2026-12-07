@@ -50,6 +50,22 @@ rpicam-still ──► staging (~/.allsky-staging, not synced)
 
 Cameras without a calibration entry are **marked only, never deleted**.
 
+## Receiving server
+
+On the server, accept each new unit with [server/approve-unit.sh](server/approve-unit.sh). It creates the
+folder at `<root>/<unit ID>` as **Receive Only + Ignore Delete** (the Pi deletes data older than
+`BUFFER_DAYS`; without Ignore Delete the server copy would be deleted too):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/LettaTW/allsky-edge/main/server/approve-unit.sh
+sudo bash approve-unit.sh <Pi device ID> <unit ID>      # add, or fix an existing folder
+sudo bash approve-unit.sh --check                       # verify every folder under the data root
+sudo bash approve-unit.sh --pending                     # devices/folders waiting for approval
+```
+
+Options: `--root DIR` (default `~/AllSkyData` of the Syncthing user), `--address tcp://IP:22000`,
+`--dry-run`. Needs Syncthing 1.x/2.x and python3.
+
 ## Commands
 
 | Command | Purpose |
@@ -78,7 +94,8 @@ bin/             allsky-edge, allsky-focus
 systemd/         unit templates
 config/          site.conf.example, lens_models.csv
 docs/            installation manual, data format
-tests/           end-to-end test with a fake camera
+server/          approve-unit.sh (run on the receiving server)
+tests/           end-to-end test with a fake camera; approve-unit test with a fake Syncthing
 install.sh
 ```
 
@@ -89,6 +106,7 @@ The end-to-end test runs anywhere with Python 3.9+, Docker and some sample DNGs:
 ```bash
 docker build -t allsky-cull:test ../allsky-cull
 FAKE_SAMPLES=/path/to/samples CULL_IMAGE=allsky-cull:test tests/e2e.sh
+tests/approve-unit.sh        # server script; needs only bash + python3
 ```
 
 `FAKE_SAMPLES` must contain `Del_Black`, `Del_White`, `Keep1`, `Keep2`, `Keep3` as `.dng` + `.jpg`.

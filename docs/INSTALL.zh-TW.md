@@ -217,7 +217,20 @@ cd ~/allsky-edge
 > ⚠️ **第 3 步很重要**：Pi 只保留 7 天、每天清理舊資料。伺服器若沒有勾選 Ignore Delete，
 > Pi 的清理會同步刪掉伺服器上的資料。
 
-也可以在伺服器上用指令完成（Syncthing 1.x／2.x 皆可）：
+**建議用核准腳本**（Linux 伺服器，Syncthing 1.x／2.x，需要 python3）。路徑由腳本組成 `<資料根目錄>/<單位名稱>`，
+並固定設成 Receive Only + Ignore Delete，不會漏設或打錯：
+```bash
+curl -fsSLO https://raw.githubusercontent.com/LettaTW/allsky-edge/main/server/approve-unit.sh
+sudo bash approve-unit.sh --pending                         # 看有哪些裝置／資料夾在等核准
+sudo bash approve-unit.sh <Pi 的 Device ID> allsky05abcd-01  # 核准；資料夾已存在時會改正設定
+sudo bash approve-unit.sh --check                           # 檢查資料根目錄下所有資料夾，有問題會標 NG
+```
+- 資料根目錄預設是執行 Syncthing 的使用者的 `~/AllSkyData`，可用 `--root /data/allsky` 指定
+- 會自動找出執行 Syncthing 的使用者；要先看會做哪些改動，加 `--dry-run`
+- 走 Tailscale 時可加 `--address tcp://<Pi 的 Tailscale IP>:22000` 固定位址
+- 如果資料夾已經在別的路徑、或已分享給另一台 Pi，腳本會停下來，不做任何改動
+
+也可以手動下指令（效果相同）：
 ```bash
 EDGE=<Pi 的 Device ID>; STREAM=allsky05abcd-01; DEST=/data/allsky
 syncthing cli config devices add --device-id "$EDGE" --name "$STREAM"
