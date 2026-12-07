@@ -78,7 +78,23 @@ Options: `--root DIR` (default `~/AllSkyData` of the Syncthing user), `--address
 | `allsky-edge set-thr --thr V` / `--remove` | set / remove a threshold manually |
 | `allsky-edge site-info` | regenerate `_station/site.yaml` |
 | `allsky-edge syncthing-setup` | pair with the receiving server, create/share folders |
+| `allsky-edge update [--check]` | update from GitHub and re-apply (see below) |
 | `allsky-focus` | live preview + space-bar capture for focusing (pauses the schedule) |
+
+### Updating
+
+```bash
+allsky-edge update --check   # exit 0 = up to date, 10 = update available
+allsky-edge update           # shows the new commits, asks, then updates
+```
+
+`update` pulls the allsky-cull image, waits for a running capture to finish, fast-forwards the code
+and re-runs `install.sh --non-interactive --skip-packages` (add `--packages` to also install new
+system packages). `site.conf` is never touched. It refuses when program files were edited or local
+commits are not on GitHub, and rolls back to the previous version if `install.sh` fails.
+The result is written to the station log (`[UPDATE]`); the version reaches the server via `site.yaml`.
+Versions before 0.4.0 update once by hand:
+`cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages`.
 
 ## Configuration
 
@@ -107,6 +123,7 @@ The end-to-end test runs anywhere with Python 3.9+, Docker and some sample DNGs:
 docker build -t allsky-cull:test ../allsky-cull
 FAKE_SAMPLES=/path/to/samples CULL_IMAGE=allsky-cull:test tests/e2e.sh
 tests/approve-unit.sh        # server script; needs only bash + python3
+tests/update.sh              # allsky-edge update; Linux + git + python3, no network
 ```
 
 `FAKE_SAMPLES` must contain `Del_Black`, `Del_White`, `Keep1`, `Keep2`, `Keep3` as `.dng` + `.jpg`.

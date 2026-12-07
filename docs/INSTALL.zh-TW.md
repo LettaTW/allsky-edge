@@ -1,7 +1,7 @@
 # AllSky Edge 安裝手冊
 
 > 適用：Raspberry Pi（64-bit Raspberry Pi OS Bookworm 以上）＋ Raspberry Pi 相機
-> 對應版本：allsky-edge 0.3.x
+> 對應版本：allsky-edge 0.4.x
 > 開發與維護：國立中央大學 太空科學與工程學系 智能通訊太空實驗室（Communications and Intelligence for the Atmosphere, CIA Lab）
 > 授權：MIT
 > 問題回報：[GitHub Issues](https://github.com/LettaTW/allsky-edge/issues)
@@ -344,6 +344,19 @@ allsky-cleanup.timer    : active
 
 **更新程式**
 ```bash
+allsky-edge update --check   # 只檢查：0 = 已是最新，10 = 有新版本
+allsky-edge update           # 列出新版本的變更，確認後更新（加 -y 不詢問）
+```
+更新會依序：拉取新版 allsky-cull 映像 → 等目前的拍攝結束 → 切換到新版程式 →
+重跑 `install.sh --non-interactive --skip-packages`（重啟服務）。
+- `site.conf` 不會被改動，原本的設定全部保留；更新時不會改主機名稱
+- 程式資料夾裡的檔案被改過、或有沒推上 GitHub 的 commit 時，會停下來不更新
+- `install.sh` 失敗時會自動退回原本的版本
+- 新版本需要安裝新的系統套件時，加 `--packages`
+- 結果寫進站上的 log（`logs/allsky_YYYYMMDD.log`，`[UPDATE]`），新版本號會隨 `site.yaml` 同步到伺服器
+
+0.4.0 以前的版本沒有 `update` 指令，第一次要手動更新：
+```bash
 cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages
 ```
 
@@ -355,6 +368,7 @@ cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages
 | `allsky-edge monitor --once` | 立即讀一次監控值 |
 | `allsky-edge cleanup --dry-run` | 看會清掉哪些舊資料 |
 | `allsky-edge site-info` | 改完 site.conf 後更新 site.yaml |
+| `allsky-edge update --check` | 檢查有沒有新版本 |
 | `journalctl -u allsky-capture -n 50` | 拍攝程式的系統 log |
 | `systemctl list-timers 'allsky*'` | 下次執行時間 |
 

@@ -7,6 +7,7 @@
   allsky-edge calibrate                estimate thr_black from buffered frames (enables culling)
   allsky-edge set-thr   --thr VALUE | --remove   set / remove thr_black manually
   allsky-edge status                   config / services / calibration overview
+  allsky-edge update    [--check] [-y] [--packages]   update from GitHub, re-run install.sh
   allsky-edge version
 """
 import argparse
@@ -152,6 +153,12 @@ def build_parser():
     s.add_argument("--print-id", action="store_true")
     s.set_defaults(func=lambda a: __import__("allsky_edge.stsetup", fromlist=["main"]).main(
         ["--print-id"] if a.print_id else []))
+    s = sub.add_parser("update", help="update allsky-edge from GitHub and re-apply it")
+    s.add_argument("--check", action="store_true", help="only report (exit 10 = update available)")
+    s.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
+    s.add_argument("--packages", action="store_true", help="also install new system packages")
+    s.add_argument("--wait", type=int, default=900, help="max seconds to wait for a running capture")
+    s.set_defaults(func=lambda a: __import__("allsky_edge.update", fromlist=["main"]).main(a))
     s = sub.add_parser("status"); s.set_defaults(func=cmd_status)
     s = sub.add_parser("version"); s.set_defaults(func=lambda a: print(version()) or 0)
     return p

@@ -149,7 +149,10 @@ mv "$CONF.new" "$CONF"
 chmod 600 "$CONF"
 
 # hostname = unit ID (new-style units only)
-if [ "$LEGACY_NAMING" = no ] && [ "$(hostname)" != "$UNIT_ID" ]; then
+# (never in --non-interactive mode: an update must not rename a running station)
+if [ "$LEGACY_NAMING" = no ] && [ "$(hostname)" != "$UNIT_ID" ] && [ "$NONINTERACTIVE" = 1 ]; then
+  c_warn "Hostname '$(hostname)' differs from unit ID '$UNIT_ID' (not changed in --non-interactive mode)."
+elif [ "$LEGACY_NAMING" = no ] && [ "$(hostname)" != "$UNIT_ID" ]; then
   ask_yn SET_HOST "Change hostname '$(hostname)' to '$UNIT_ID'?" yes
   if [ "$SET_HOST" = yes ]; then
     OLD_HOST="$(hostname)"
