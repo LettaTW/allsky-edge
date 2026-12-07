@@ -79,11 +79,15 @@ reset
 echo "[9] --check: all folders under root, NG -> exit 1, other folders ignored"
 reset '[{"id":"good","label":"good","path":"'$ROOT'/good","type":"receiveonly","ignoreDelete":true,"paused":false,"devices":[{"deviceID":"'$ME'"},{"deviceID":"'$PI1'"}]},
         {"id":"bad","label":"bad","path":"'$ROOT'/bad","type":"sendreceive","ignoreDelete":false,"paused":false,"devices":[{"deviceID":"'$ME'"},{"deviceID":"'$PI2'"}]},
+        {"id":"abcde-12345","label":"abcde-12345","path":"~/AllSkyData/allsky01old","type":"receiveonly","ignoreDelete":true,"paused":false,"devices":[{"deviceID":"'$ME'"},{"deviceID":"'$PI2'"}]},
+        {"id":"nested","label":"nested","path":"~/AllSkyData/sub/nested","type":"receiveonly","ignoreDelete":true,"paused":false,"devices":[{"deviceID":"'$ME'"},{"deviceID":"'$PI1'"}]},
         {"id":"backup","label":"backup","path":"/mnt/other","type":"sendonly","ignoreDelete":true,"paused":false,"devices":[{"deviceID":"'$ME'"}]}]'
-if "$A" --check --root $ROOT > "$T/out"; then fail "should exit 1"; fi
+if HOME=/srv "$A" --check > "$T/out"; then fail "should exit 1"; fi
 grep -q '^good .*yes *OK' "$T/out" && grep -q '^bad .*NG: type should be receiveonly; ignoreDelete should be true' "$T/out" \
+  && grep -q '^allsky01old \[abcde-12345\] .*no *OK' "$T/out" && grep -q '^nested .*NG: path .* is not directly under' "$T/out" \
   && ! grep -q '^backup' "$T/out" || { cat "$T/out"; fail "check output"; }
-"$A" --check --root $ROOT good >/dev/null && pass "reports OK/NG, ignores folders outside root" || fail "single unit check"
+"$A" --check --root $ROOT good >/dev/null && HOME=/srv "$A" --check allsky01old >/dev/null \
+  && pass "OK/NG, legacy random IDs OK, lookup by dir name, folders outside root ignored" || fail "single unit check"
 
 echo "[10] --pending runs"
 "$A" --pending >/dev/null && pass "ok" || fail "pending"

@@ -93,19 +93,23 @@ names = {d["deviceID"]: d.get("name") or d["deviceID"][:7] for d in cfg["devices
 folders = {f["id"]: f for f in cfg["folders"]}
 full = lambda p: os.path.normpath(home + p[1:] if p.startswith("~") else p)
 
+# a unit is found by folder ID or by directory name (legacy folders have random IDs)
+dirname = lambda f: os.path.basename(full(f["path"]))
 if units:
-    sel = units
+    sel = [next((i for i, f in folders.items() if u in (i, dirname(f))), u) for u in units]
 else:
-    sel = [i for i, f in sorted(folders.items()) if full(f["path"]).startswith(root + "/")]
+    sel = sorted((i for i, f in folders.items() if full(f["path"]).startswith(root + "/")),
+                 key=lambda i: dirname(folders[i]))
     if not sel:
         print(f"no folders under {root}"); sys.exit(0)
 
 bad = 0
-print(f'{"FOLDER":<24}{"TYPE":<13}{"IGN.DEL":<9}{"PAUSED":<8}{"DEVICE":<24}{"CONN":<6}RESULT')
+print(f'{"FOLDER":<34}{"TYPE":<13}{"IGN.DEL":<9}{"PAUSED":<8}{"DEVICE":<24}{"CONN":<6}RESULT')
 for u in sel:
     f = folders.get(u)
     if f is None:
-        print(f"{u:<24}{'-':<13}{'-':<9}{'-':<8}{'-':<24}{'-':<6}NG: folder not found"); bad += 1; continue
+        print(f"{u:<34}{'-':<13}{'-':<9}{'-':<8}{'-':<24}{'-':<6}NG: folder not found"); bad += 1; continue
+    name = dirname(f) if dirname(f) == u else f"{dirname(f)} [{u}]"
     devs = [d["deviceID"] for d in f["devices"] if d["deviceID"] != me]
     probs = []
     if f["type"] != "receiveonly":
@@ -116,12 +120,12 @@ for u in sel:
         probs.append("paused")
     if len(devs) != 1:
         probs.append(f"shared with {len(devs)} devices (expected 1)")
-    if full(f["path"]) != os.path.join(root, u):
-        probs.append(f"path is {f['path']} (expected {root}/{u})")
+    if os.path.dirname(full(f["path"])) != root:
+        probs.append(f"path {f['path']} is not directly under {root}")
     dev = names.get(devs[0], devs[0][:7]) if devs else "-"
     conn = "yes" if devs and conns.get(devs[0], {}).get("connected") else "no"
     bad += bool(probs)
-    print(f'{u:<24}{f["type"]:<13}{str(bool(f.get("ignoreDelete"))).lower():<9}'
+    print(f'{name:<34}{f["type"]:<13}{str(bool(f.get("ignoreDelete"))).lower():<9}'
           f'{str(bool(f.get("paused"))).lower():<8}{dev:<24}{conn:<6}{"NG: " + "; ".join(probs) if probs else "OK"}')
 sys.exit(1 if bad else 0)
 EOF
