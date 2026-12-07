@@ -352,6 +352,7 @@ allsky-edge update           # 列出新版本的變更，確認後更新（加 
 - `site.conf` 不會被改動，原本的設定全部保留；更新時不會改主機名稱
 - 程式資料夾裡的檔案被改過、或有沒推上 GitHub 的 commit 時，會停下來不更新
 - `install.sh` 失敗時會自動退回原本的版本
+- 更新完會列出拍攝、監控、清理三個服務的狀態，沒有在跑的會顯示 WARNING
 - 新版本需要安裝新的系統套件時，加 `--packages`
 - 結果寫進站上的 log（`logs/allsky_YYYYMMDD.log`，`[UPDATE]`），新版本號會隨 `site.yaml` 同步到伺服器
 

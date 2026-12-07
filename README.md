@@ -92,6 +92,7 @@ allsky-edge update           # shows the new commits, asks, then updates
 and re-runs `install.sh --non-interactive --skip-packages` (add `--packages` to also install new
 system packages). `site.conf` is never touched. It refuses when program files were edited or local
 commits are not on GitHub, and rolls back to the previous version if `install.sh` fails.
+Afterwards it shows whether the capture/monitor/cleanup services are running again.
 The result is written to the station log (`[UPDATE]`); the version reaches the server via `site.yaml`.
 Versions before 0.4.0 update once by hand:
 `cd ~/allsky-edge && git pull && ./install.sh --non-interactive --skip-packages`.

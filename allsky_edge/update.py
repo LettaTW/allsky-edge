@@ -181,4 +181,25 @@ def main(a):
     new = version()
     print(f"Updated: {cur} -> {new}")
     log("INFO", "UPDATE", f"allsky-edge {cur} -> {new}")
+    _report_services(log)
     return 0
+
+
+SERVICES = ("allsky-capture.timer", "allsky-monitor.service", "allsky-cleanup.timer")
+
+
+def _report_services(log):
+    """After install.sh restarted everything: show that the station is running again."""
+    rc, _, _ = run(["systemctl", "--version"], timeout=5)
+    if rc != 0:
+        return                                   # no systemd (tests, non-Pi hosts)
+    down = []
+    for unit in SERVICES:
+        _, out, _ = run(["systemctl", "is-active", unit], timeout=5)
+        st = out.strip() or "?"
+        print(f"  {unit:24s}: {st}")
+        if st != "active":
+            down.append(f"{unit}={st}")
+    if down:
+        print("WARNING: not running: " + ", ".join(down) + "  (check: journalctl -u <unit> -n 50)")
+        log("WARN", "UPDATE", "after update not running: " + ", ".join(down))
