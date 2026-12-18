@@ -114,6 +114,13 @@ rm -f "$Y"
 "$E" cleanup >/dev/null 2>&1
 [ -f "$Y" ] && ok "S4 cleanup rewrites site.yaml" || bad "S4 cleanup rewrites site.yaml"
 
+# ---- S6 concurrent writers (monitor start + install.sh site-info) -----------------------------
+rm -f "$Y"
+for i in 1 2 3 4 5 6; do "$E" site-info >/dev/null 2>&1 & done; wait
+n=$(grep -c '^revision_at:' "$Y")
+[ "$n" = 1 ] && ok "S6 six writers at once: one revision_at" || bad "S6 revision_at x$n"
+ls "$(dirname "$Y")"/site.yaml.*.new >/dev/null 2>&1 && bad "S6 temp files left" || ok "S6 no temp files left"
+
 # ---- S5 nothing readable (not a Pi): still a valid file ---------------------------------------
 export ALLSKY_SYSROOT="$T/empty" PATH="$REPO/tests/fake-bin:/usr/bin:/bin"
 rm -rf "$T/data"
