@@ -233,6 +233,8 @@ def main(args=None):
         return 0
     log("INFO", "MONITOR", "Monitor started: " + ", ".join(
         f"{s['sensor_id']}@{s['interval_s']}s" for s in sensor_list(cfg)))
+    from .cleanup import refresh_site_yaml
+    refresh_site_yaml(cfg, log)        # after boot / update: kernel, firmware, packages may have changed
     nxt = {k: 0.0 for k in SENSORS}
     alert_state = {}
     while True:

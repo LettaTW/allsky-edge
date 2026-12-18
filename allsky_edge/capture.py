@@ -172,6 +172,8 @@ def finalize(cfg, n, results, ntp, log):
             "cull_p01": r.get("p01"), "cull_p99": r.get("p99"),
             "cull_std": r.get("std"), "cull_mean": r.get("mean"),
             "cull_thr_black": r.get("thr_black"),
+            "raw_white_level": r.get("raw_white_level"),   # DNG WhiteLevel / BlackLevel (cull >= 0.2.1);
+            "raw_black_level": r.get("raw_black_level"),   # cull_* statistics are on the 16-bit scale
             "culled": culled,
             "ntp_synced": ntp,
             "capture_status": "ok",

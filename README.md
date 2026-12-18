@@ -76,7 +76,7 @@ Options: `--root DIR` (default `~/AllSkyData` of the Syncthing user), `--address
 | `allsky-edge cleanup [--dry-run]` | retention cleanup (normally `allsky-cleanup.timer`) |
 | `allsky-edge calibrate` | estimate the cull threshold from buffered frames |
 | `allsky-edge set-thr --thr V` / `--remove` | set / remove a threshold manually |
-| `allsky-edge site-info` | regenerate `_station/site.yaml` |
+| `allsky-edge site-info` | regenerate `_station/site.yaml` (also at boot and daily; includes a hardware / software inventory) |
 | `allsky-edge syncthing-setup` | pair with the receiving server, create/share folders |
 | `allsky-edge update [--check]` | update from GitHub and re-apply (see below) |
 | `allsky-focus` | live preview + space-bar capture for focusing (pauses the schedule) |

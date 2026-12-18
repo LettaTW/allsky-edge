@@ -56,6 +56,7 @@ def main(args=None):
     cfg = Config()
     days = cfg.getint("BUFFER_DAYS", 7)
     if days <= 0:
+        refresh_site_yaml(cfg)
         return 0   # retention disabled: keep everything
     cutoff = dt.date.today() - dt.timedelta(days=days)
     dry = bool(args and getattr(args, "dry_run", False))
@@ -68,4 +69,17 @@ def main(args=None):
         if dry:
             for r in removed:
                 print(r)
+    if not dry:
+        refresh_site_yaml(cfg)
     return 0
+
+
+def refresh_site_yaml(cfg, log=None):
+    """Daily (and at monitor start): rewrite site.yaml so OS / package / hardware changes reach the
+    server. A new site_history entry only appears when the content really changed."""
+    try:
+        from .station import write_site_yaml
+        write_site_yaml(cfg, verbose=False)
+    except Exception as e:  # never break cleanup / monitoring over the description file
+        if log:
+            log("WARN", "SYSTEM", f"site.yaml refresh failed: {type(e).__name__}: {e}")

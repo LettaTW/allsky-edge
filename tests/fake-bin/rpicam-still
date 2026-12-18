@@ -3,6 +3,12 @@
 #   FAKE_SHORT / FAKE_LONG : sample basename (without ext) in $FAKE_SAMPLES for <1s / >=1s shutter
 #   FAKE_FAIL=1            : fail like a camera error
 OUT=""; META=""; SHUTTER=0
+if [ "${1:-}" = --version ]; then
+  echo "rpicam-apps build: ${FAKE_RPICAM_VERSION:-v1.9.0} 2025-07-22 (fake)"
+  echo "rpicam-apps capabilites: egl:0 qt:0 libav:0 exif:1"
+  echo "libcamera build: v0.5.1+rpt20250722"
+  exit 0
+fi
 while [ $# -gt 0 ]; do
   case "$1" in
     -o) OUT=$2; shift ;;

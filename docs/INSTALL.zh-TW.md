@@ -1,7 +1,7 @@
 # AllSky Edge 安裝手冊
 
 > 適用：Raspberry Pi（64-bit Raspberry Pi OS Bookworm 以上）＋ Raspberry Pi 相機
-> 對應版本：allsky-edge 0.4.x
+> 對應版本：allsky-edge 0.5.x
 > 開發與維護：國立中央大學 太空科學與工程學系 智能通訊太空實驗室（Communications and Intelligence for the Atmosphere, CIA Lab）
 > 授權：MIT
 > 問題回報：[GitHub Issues](https://github.com/LettaTW/allsky-edge/issues)
@@ -169,7 +169,8 @@ cd ~/allsky-edge
 - 下載清洗工具映像 `allsky-cull`
 - （同步時）Syncthing：加入伺服器裝置、建立 Send Only 資料夾並分享給伺服器
 - 建立自動排程（拍攝每 10 分鐘、監控常駐、清理每天）
-- 產生站點資訊檔 `_station/site.yaml`
+- 產生站點資訊檔 `_station/site.yaml`（含 Pi 型號、作業系統、相機軟體與 SD 卡等軟硬體資訊；
+  開機與每天清理時會自動更新，有變動才留下歷史版本）
 
 結束時會印出：
 ```

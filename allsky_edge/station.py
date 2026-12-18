@@ -7,6 +7,7 @@ When the content changes, the previous file is kept in _station/site_history/.
 import csv
 import filecmp
 import os
+import platform
 import re
 import shutil
 
@@ -69,12 +70,122 @@ def lens_catalog():
         return list(csv.DictReader(fp))
 
 
+def _previous(cfg, key):
+    """A scalar from the current site.yaml (indented `key: "value"`), or None."""
+    try:
+        with open(os.path.join(cfg.station_dir(), "site.yaml"), encoding="utf-8") as fp:
+            for line in fp:
+                m = re.match(rf'^\s+{re.escape(key)}:\s*"(.*)"\s*$', line)
+                if m:
+                    return m.group(1)
+    except OSError:
+        pass
+    return None
+
+
 def cull_version(cfg):
+    """Version label of the cull image. Without docker access (e.g. a shell that has not picked up
+    the docker group yet) keep the previous value, so site.yaml does not flip back and forth."""
     rc, out, _ = run(["docker", "image", "inspect", "-f",
                       '{{index .Config.Labels "org.opencontainers.image.version"}}', cfg.get("CULL_IMAGE")],
                      timeout=20)
     v = out.strip()
-    return v if rc == 0 and v and v != "<no value>" else cfg.get("CULL_IMAGE")
+    if rc == 0 and v and v != "<no value>":
+        return v
+    return _previous(cfg, "cull_version") or cfg.get("CULL_IMAGE")
+
+
+# ---- hardware / software inventory (site.yaml `system`) ----------------------------------
+SYSROOT = os.environ.get("ALLSKY_SYSROOT", "/")      # tests point this at a fake /proc + /sys
+PACKAGES = ("rpicam-apps*", "librpicam-app*", "libcamera0*", "libcamera-ipa", "raspi-firmware", "rpi-eeprom",
+            "linux-image-rpi-*", "python3", "docker-ce", "syncthing", "rpi-connect*", "tailscale")
+
+
+def _read(rel):
+    try:
+        with open(os.path.join(SYSROOT, rel), "rb") as fp:
+            v = fp.read().replace(b"\x00", b"").decode("utf-8", "replace").strip()
+        return v or None
+    except OSError:
+        return None
+
+
+def _kv(text, key, sep=":"):
+    for line in (text or "").splitlines():
+        k, _, v = line.partition(sep)
+        if k.strip() == key:
+            return v.strip().strip('"') or None
+    return None
+
+
+def _storage(path):
+    """Disk that holds `path` (the data root): type, size, model and identifiers from /sys/block."""
+    rc, src, _ = run(["findmnt", "-n", "-o", "SOURCE", "--target", path], timeout=10)
+    rc2, disk, _ = run(["lsblk", "-n", "-d", "-o", "PKNAME", src.strip()], timeout=10) if rc == 0 else (1, "", "")
+    disk = disk.strip() or (os.path.basename(src.strip()) if rc == 0 else "")
+    if not disk:
+        return None
+    dev = f"sys/block/{disk}/device"
+    sectors = _read(f"sys/block/{disk}/size")
+    out = {"device": disk,
+           "size_gb": round(int(sectors) * 512 / 1e9, 1) if sectors and sectors.isdigit() else None}
+    if disk.startswith("mmcblk"):
+        out["type"] = (_read(f"{dev}/type") or "mmc").lower()            # sd / mmc (eMMC)
+        out.update(name=_read(f"{dev}/name"), manfid=_read(f"{dev}/manfid"), oemid=_read(f"{dev}/oemid"),
+                   manufactured=_read(f"{dev}/date"), serial=_read(f"{dev}/serial"))
+    else:
+        out["type"] = "nvme" if disk.startswith("nvme") else ("usb" if disk.startswith("sd") else "other")
+        out.update(name=_read(f"{dev}/model"), vendor=_read(f"{dev}/vendor"), serial=_read(f"{dev}/serial"))
+    try:
+        st = os.statvfs(path)
+        out["filesystem_gb"] = round(st.f_blocks * st.f_frsize / 1e9, 1)
+    except OSError:
+        out["filesystem_gb"] = None
+    return out
+
+
+def _packages():
+    rc, out, _ = run(["dpkg-query", "-W", "-f", "${db:Status-Abbrev}|${Package}|${Version}\n", *PACKAGES],
+                     timeout=20)        # rc 1 when some pattern matches nothing: still use the output
+    pk = {}
+    for line in out.splitlines():
+        st, _, rest = line.partition("|")
+        name, _, ver = rest.partition("|")
+        if st.startswith("ii") and name:
+            pk[name] = ver
+    return dict(sorted(pk.items())) or None
+
+
+def system_info(cfg):
+    """Pi model, OS, kernel, firmware, camera stack, storage and package versions.
+
+    Static between upgrades, so it only creates a site_history entry when something really changed."""
+    cpuinfo = _read("proc/cpuinfo")
+    meminfo = _read("proc/meminfo")
+    osrel = _read("etc/os-release")
+    mem_kb = (_kv(meminfo, "MemTotal") or "").split()
+    _rc, cam, cam_err = run(["rpicam-still", "--version"], timeout=20)
+    rc, fw, _ = run(["vcgencmd", "version"], timeout=10)
+    fw_lines = [l.strip() for l in fw.strip().splitlines()] if rc == 0 else []
+    fw_hash = next((l.split()[1] for l in fw_lines if l.startswith("version ")), None)
+    rc, bl, _ = run(["vcgencmd", "bootloader_version"], timeout=10)
+    return {
+        "pi_model": _read("proc/device-tree/model") or _kv(cpuinfo, "Model"),
+        "pi_revision": _kv(cpuinfo, "Revision"),
+        "pi_serial": _read("proc/device-tree/serial-number") or _kv(cpuinfo, "Serial"),
+        "memory_mb": int(mem_kb[0]) // 1024 if mem_kb and mem_kb[0].isdigit() else None,
+        "os": _kv(osrel, "PRETTY_NAME", "="),
+        "debian_version": _read("etc/debian_version"),
+        "kernel": os.uname().release if hasattr(os, "uname") else None,
+        "arch": os.uname().machine if hasattr(os, "uname") else None,
+        "firmware": " ".join(x for x in (fw_lines[0] if fw_lines else None, fw_hash) if x) or None,
+        "bootloader": (bl.strip().splitlines() or [None])[0] if rc == 0 else None,
+        "rpicam_apps": (re.search(r"rpicam-apps build:\s*(\S+)", cam + cam_err) or [None, None])[1],
+        "libcamera": (re.search(r"libcamera build:\s*(\S+)", cam + cam_err) or [None, None])[1],
+        "python": platform.python_version(),
+        "storage": _storage(cfg.get("DATA_ROOT")),
+        "packages": _packages(),
+    }
 
 
 def build(cfg):
@@ -116,6 +227,7 @@ def build(cfg):
         "cameras": cams,
         "sensors": sensor_list(cfg),
         "software": {"edge_version": version(), "cull_version": cull_version(cfg)},
+        "system": system_info(cfg),
     }
 
 
