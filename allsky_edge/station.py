@@ -85,13 +85,15 @@ def _previous(cfg, key):
 
 def cull_version(cfg):
     """Version label of the cull image. Without docker access (e.g. a shell that has not picked up
-    the docker group yet) keep the previous value, so site.yaml does not flip back and forth."""
-    rc, out, _ = run(["docker", "image", "inspect", "-f",
-                      '{{index .Config.Labels "org.opencontainers.image.version"}}', cfg.get("CULL_IMAGE")],
-                     timeout=20)
-    v = out.strip()
-    if rc == 0 and v and v != "<no value>":
-        return v
+    the docker group yet) try `sudo -n` (works right after install.sh / update used sudo), then keep
+    the previous value, so site.yaml does not flip back and forth."""
+    cmd = ["docker", "image", "inspect", "-f",
+           '{{index .Config.Labels "org.opencontainers.image.version"}}', cfg.get("CULL_IMAGE")]
+    for pre in ([], ["sudo", "-n"]):
+        rc, out, _ = run(pre + cmd, timeout=20)
+        v = out.strip()
+        if rc == 0 and v and v != "<no value>":
+            return v
     return _previous(cfg, "cull_version") or cfg.get("CULL_IMAGE")
 
 

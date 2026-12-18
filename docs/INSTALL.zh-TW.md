@@ -355,6 +355,10 @@ allsky-edge update           # 列出新版本的變更，確認後更新（加 
 - `install.sh` 失敗時會自動退回原本的版本
 - 更新完會列出拍攝、監控、清理三個服務的狀態，沒有在跑的會顯示 WARNING
 - 新版本需要安裝新的系統套件時，加 `--packages`
+- 剛裝好、還沒登出再登入的 shell 沒有 docker 權限，拉映像會改用 `sudo`，可能會要求輸入密碼。
+  映像沒拉成功時，程式照樣更新，但最後會再印一次
+  `WARNING: the cull image was NOT updated`，照它給的指令補拉即可：
+  `sudo docker pull ghcr.io/lettatw/allsky-cull:latest && allsky-edge site-info`
 - 結果寫進站上的 log（`logs/allsky_YYYYMMDD.log`，`[UPDATE]`），新版本號會隨 `site.yaml` 同步到伺服器
 
 0.4.0 以前的版本沒有 `update` 指令，第一次要手動更新：

@@ -75,15 +75,23 @@ def _install_cmd(packages):
 
 
 def _pull_cull_image(cfg):
+    """Pull the cull image. Returns None on success (or nothing to pull), else a short reason.
+    Right after the first install the login shell is not in the docker group yet, so plain
+    `docker` is denied; then sudo is used, and on a terminal sudo may ask for the password
+    (`sudo -n` alone failed silently on a station that needs one)."""
     img = cfg.get("CULL_IMAGE")
     if not cfg.getbool("CULL_ENABLED") or not img:
-        return
-    print(f"- pulling {img}")
+        return None
+    print(f"- pulling {img}", flush=True)
     rc, out, err = run(["docker", "pull", "-q", img], timeout=1800)
     if rc != 0 and "permission denied" in (out + err).lower():
-        rc, out, err = run(["sudo", "-n", "docker", "pull", "-q", img], timeout=1800)
+        sudo = ["sudo"] if sys.stdin.isatty() else ["sudo", "-n"]
+        rc, out, err = run(sudo + ["docker", "pull", "-q", img], timeout=1800)
     if rc != 0:
-        print(f"  WARNING: pull failed, keeping the current image ({(err or out).strip()[:200]})")
+        reason = (err or out).strip().splitlines()[-1:] or ["?"]
+        print(f"  WARNING: pull failed, keeping the current image ({reason[0][:200]})")
+        return reason[0][:200]
+    return None
 
 
 def _capture_lock(cfg, wait_s):
@@ -148,7 +156,7 @@ def main(a):
 
     cfg = Config()
     log = DailyLog(cfg.stream_dir(1)) if not cfg.validate() else (lambda *x: None)
-    _pull_cull_image(cfg)
+    pull_failed = _pull_cull_image(cfg)
 
     lock = _capture_lock(cfg, a.wait)
     if lock is None:
@@ -182,6 +190,11 @@ def main(a):
     print(f"Updated: {cur} -> {new}")
     log("INFO", "UPDATE", f"allsky-edge {cur} -> {new}")
     _report_services(log)
+    if pull_failed:                              # repeated here: the first warning scrolls away under install.sh
+        img = cfg.get("CULL_IMAGE")
+        print(f"WARNING: the cull image was NOT updated ({pull_failed}).\n"
+              f"  Fix:  sudo docker pull {img} && allsky-edge site-info")
+        log("WARN", "UPDATE", f"cull image not updated: {pull_failed}")
     return 0
 
 

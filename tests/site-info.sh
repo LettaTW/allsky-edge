@@ -49,7 +49,13 @@ EOF
 cat >"$B/docker" <<'EOF'
 #!/bin/sh
 [ -n "${FAKE_DOCKER_FAIL:-}" ] && { echo "permission denied while trying to connect to the Docker daemon socket" >&2; exit 1; }
-echo 0.2.1+abc1234
+echo "${FAKE_CULL_LABEL:-0.2.1+abc1234}"
+EOF
+cat >"$B/sudo" <<'EOF'
+#!/bin/sh
+[ -n "${FAKE_SUDO_OK:-}" ] || { echo "sudo: a password is required" >&2; exit 1; }
+[ "$1" = -n ] && shift
+FAKE_DOCKER_FAIL= exec "$@"
 EOF
 chmod +x "$B"/*
 cat >"$T/conf/site.conf" <<EOF
@@ -108,6 +114,11 @@ sleep 1
 FAKE_RPICAM_PKG=1.9.1-1 FAKE_RPICAM_VERSION=v1.9.1 "$E" site-info >/dev/null 2>&1
 [ "$(nhist)" = "$((eq0 + 1))" ] && ok "S3 upgrade: previous site.yaml kept in site_history" || bad "S3 history"
 has "S3 new rpicam version" '^  rpicam_apps: "v1.9.1"$'
+
+# ---- S3b shell without the docker group, sudo credentials cached (right after update) ---------
+FAKE_DOCKER_FAIL=1 FAKE_SUDO_OK=1 FAKE_CULL_LABEL=0.2.2+def5678 FAKE_RPICAM_PKG=1.9.1-1 FAKE_RPICAM_VERSION=v1.9.1 \
+  "$E" site-info >/dev/null 2>&1
+has "S3b no docker group: cull_version read through sudo -n" '^  cull_version: "0.2.2\+def5678"$'
 
 # ---- S4 daily cleanup refreshes site.yaml -----------------------------------------------------
 rm -f "$Y"

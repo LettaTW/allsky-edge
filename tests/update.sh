@@ -30,7 +30,16 @@ STAGING_ROOT=$T/staging
 CULL_IMAGE=example/allsky-cull:latest
 EOF
 mkdir -p "$T/bin"
-printf '#!/bin/sh\necho "$@" >> "%s/docker.log"\n' "$T" > "$T/bin/docker"
+cat > "$T/bin/docker" <<EOF
+#!/bin/sh
+[ -n "\${DOCKER_DENY:-}" ] && { echo "permission denied while trying to connect to the Docker daemon socket" >&2; exit 1; }
+echo "\$@" >> "$T/docker.log"
+EOF
+cat > "$T/bin/sudo" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/sudo.log"; echo "sudo: a password is required" >&2; exit 1
+EOF
+chmod +x "$T/bin/sudo"
 cat > "$T/install" <<EOF
 #!/bin/sh
 v=\$(cat VERSION); echo "\$v \$*" >> "$T/install.log"
@@ -103,5 +112,15 @@ echo "[9] update server unreachable: clear error"
 G -C "$T/edge" remote set-url origin "$T/missing.git"
 set +e; "$E" update --check > "$T/out"; rc=$?; set -e
 [ $rc = 1 ] && grep -q "cannot reach the update server" "$T/out" && pass "exit 1" || { cat "$T/out"; fail "unreachable ($rc)"; }
+G -C "$T/edge" remote set-url origin "$T/origin.git"
+
+echo "[10] no docker group + sudo needs a password: update still applies, warns again at the end"
+DOCKER_DENY=1 "$E" update --yes < /dev/null > "$T/out" || { cat "$T/out"; fail "update ($?)"; }
+[ "$(head_ver)" = 9.9.3 ] || fail "VERSION $(head_ver)"
+grep -q -- "-n docker pull -q example/allsky-cull:latest" "$T/sudo.log" || fail "sudo -n not tried: $(cat "$T/sudo.log" 2>/dev/null)"
+tail -3 "$T/out" | grep -q "cull image was NOT updated (sudo: a password is required)" \
+  && tail -1 "$T/out" | grep -q "sudo docker pull example/allsky-cull:latest" || { cat "$T/out"; fail "final warning"; }
+LOGF | grep -q "\[WARN\] \[UPDATE\] cull image not updated" || { LOGF; fail "warn log"; }
+pass "code updated, warning repeated after install.sh with the fix command, logged"
 
 echo "all update tests passed"

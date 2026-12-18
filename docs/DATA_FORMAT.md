@@ -91,8 +91,9 @@ version is copied to `site_history/`; `revision_at` is when that content was fir
 `schema, site_id, unit_id, unit_no, inst_num, location_code, name, latitude, longitude, altitude_m, timezone, hostname,
 installed_at, buffer_days, cull_enabled, use_tailscale, cameras[], sensors[], software, system, revision_at`.
 
-`software`: `edge_version` (allsky-edge version + git hash), `cull_version` (the cull image's version label; kept
-from the previous file when docker cannot be asked).
+`software`: `edge_version` (allsky-edge version + git hash), `cull_version` (the cull image's version label; asked
+through `sudo -n docker` when the shell has no docker group yet, kept from the previous file when neither works).
+Images built before cull 0.2.1 carry the label `latest` instead of a version.
 
 `system` (since 0.5.0): hardware / software inventory; any value can be null when it cannot be read.
 
