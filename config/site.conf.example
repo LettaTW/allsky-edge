@@ -25,7 +25,7 @@ CAM1_RPICAM_INDEX=0
 CAM1_LENS=""                  # one of config/lens_models.csv
 
 # ---- capture ----
-EXPOSURES="S:200 L:8000000"   # <class>:<microseconds>, captured in this order
+EXPOSURES="S:100 L:4000000"   # <class>:<microseconds>, captured in this order
 GAIN=""                       # empty = auto (historical behaviour)
 AWB=""                        # empty = auto
 PREVIEW_FORMAT="jpg"          # jpg | png

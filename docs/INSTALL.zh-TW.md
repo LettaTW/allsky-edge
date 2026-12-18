@@ -153,7 +153,7 @@ cd ~/allsky-edge
 | older folder name without -NN? | 資料夾不加 `-NN`（僅限既有舊站） | `no` |
 | Days of data kept on the Pi | Pi 上保留天數，`0`＝永不刪 | 有同步 `7`；不同步會自動設為 `0` |
 | lens | 鏡頭型號（選單） | 依實際鏡頭 |
-| Exposure classes | 曝光檔位 `名稱:微秒` | 預設 `S:200 L:8000000`（200µs 與 8s） |
+| Exposure classes | 曝光檔位 `名稱:微秒` | 預設 `S:100 L:4000000`（100µs 與 4s） |
 | Analogue gain / White balance | 增益、白平衡 | 留空＝自動 |
 | Preview format | 預覽圖格式 | `jpg` |
 | Capture interval | 拍攝間隔（分鐘） | `10` |
@@ -266,9 +266,9 @@ syncthing cli config folders "$STREAM" ignore-delete set true
 對焦需要看即時畫面：用 Raspberry Pi Connect 的 **Screen sharing** 開桌面，打開終端機：
 
 ```bash
-allsky-focus                              # 預設：用本站短曝光參數（例 S:200 → 200µs，增益/白平衡同本站）
+allsky-focus                              # 預設：用本站短曝光參數（例 S:100 → 100µs，增益/白平衡同本站）
 allsky-focus --shutter 20000 --gain 1.0   # 參數語法和 rpicam-hello / rpicam-still 原生一樣
-allsky-focus -d ~/focus2 --shutter 8000000   # -d 指定存檔資料夾（預設 ~/focus）
+allsky-focus -d ~/focus2 --shutter 4000000   # -d 指定存檔資料夾（預設 ~/focus）
 ```
 - 命令列有給 rpicam 參數時，**完全取代**預設參數；常用的參數可以寫進 `site.conf` 的 `FOCUS_ARGS="..."` 當預設
 - 啟動時會印出實際使用的參數；預覽開不起來會提示可直接測試的 `rpicam-hello` 指令
@@ -300,7 +300,7 @@ allsky-edge status
 ```
 應看到：
 ```
-camera 1    : allsky05abcd-01  exposures=S:200 L:8000000  cull=UNCALIBRATED (mark only)
+camera 1    : allsky05abcd-01  exposures=S:100 L:4000000  cull=UNCALIBRATED (mark only)
    last      2026-12-02T10:30:00+08:00 S ok UNCALIBRATED
    last      2026-12-02T10:30:00+08:00 L ok UNCALIBRATED
 allsky-capture.timer    : active

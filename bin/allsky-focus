@@ -4,7 +4,7 @@
 #
 #   allsky-focus [-d DIR] [rpicam options...]
 #
-# Default camera settings = the FIRST exposure class of the station (e.g. S:200 -> --shutter 200),
+# Default camera settings = the FIRST exposure class of the station (e.g. S:100 -> --shutter 100),
 # with the station's GAIN / AWB (empty = auto). Override, in order of precedence:
 #   1. rpicam options on the command line   allsky-focus --shutter 1000 --gain 4
 #   2. FOCUS_ARGS in site.conf              FOCUS_ARGS="--shutter 1000 --gain 4"
@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
 done
 
 # ---- station settings (site.conf is written by install.sh with shell quoting)
-EXPOSURES="S:200"; GAIN=""; AWB=""; FOCUS_ARGS=""; CAM1_RPICAM_INDEX=0
+EXPOSURES="S:100"; GAIN=""; AWB=""; FOCUS_ARGS=""; CAM1_RPICAM_INDEX=0
 CAM1_EXPOSURES=""; CAM1_GAIN=""; CAM1_AWB=""
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -35,7 +35,7 @@ if [ ${#USER_ARGS[@]} -gt 0 ]; then
 elif [ -n "$FOCUS_ARGS" ]; then
     read -r -a CAM_ARGS <<< "$FOCUS_ARGS"; SRC="FOCUS_ARGS in site.conf"
 else
-    first="${EXPOSURES%% *}"            # e.g. S:200
+    first="${EXPOSURES%% *}"            # e.g. S:100
     CAM_ARGS=(--shutter "${first#*:}")
     [ -n "$GAIN" ] && CAM_ARGS+=(--gain "$GAIN")
     [ -n "$AWB" ]  && CAM_ARGS+=(--awb "$AWB")

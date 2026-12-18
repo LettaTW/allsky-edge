@@ -94,7 +94,7 @@ if [[ "$pick" =~ ^[0-9]+$ ]] && [ "$pick" -ge 1 ] && [ "$pick" -le "${#LENSES[@]
 CAM1_LENS="$pick"
 
 c_info "Capture"
-ask EXPOSURES "Exposure classes <class>:<us> in capture order" "${EXPOSURES:-S:200 L:8000000}"
+ask EXPOSURES "Exposure classes <class>:<us> in capture order" "${EXPOSURES:-S:100 L:4000000}"
 ask GAIN "Analogue gain (empty = auto)" "${GAIN:-}"
 ask AWB "White balance mode (empty = auto)" "${AWB:-}"
 while true; do

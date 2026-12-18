@@ -26,7 +26,7 @@ DEFAULTS = {
     "LEGACY_NAMING": "no",          # yes = data folder is <site_id> without -NN (stations before 2026)
     "CAMERAS": "1",                 # internal: always the single camera of this unit
     # Exposure classes, in capture order: "<class>:<microseconds> ..."
-    "EXPOSURES": "S:200 L:8000000",
+    "EXPOSURES": "S:100 L:4000000",
     "GAIN": "",                     # empty = rpicam auto (historical behaviour)
     "AWB": "",                      # empty = rpicam auto (historical behaviour)
     "PREVIEW_FORMAT": "jpg",        # jpg | png
@@ -151,5 +151,5 @@ class Config:
                 if not self.exposures(n):
                     errs.append(f"camera {n}: EXPOSURES empty")
         except ValueError:
-            errs.append("EXPOSURES malformed, expected e.g. 'S:200 L:8000000'")
+            errs.append("EXPOSURES malformed, expected e.g. 'S:100 L:4000000'")
         return errs
