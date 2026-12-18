@@ -58,6 +58,42 @@ def _write_calib(rows):
             w.writerow({f: rows[k].get(f, "") for f in w.fieldnames})
 
 
+def _stream_calibrate(cmd, timeout):
+    """Run the cull container and pass its output through line by line (it used to be printed only at
+    the end, so a run of several minutes looked stuck). Progress lines `  k/N` get elapsed time + ETA."""
+    import re
+    import subprocess
+    import threading
+    import time
+    t0 = time.monotonic()
+    try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    except FileNotFoundError:
+        print(f"ERROR: {cmd[0]}: not found")
+        return 127
+    killer = threading.Timer(timeout, p.kill)
+    killer.start()
+    try:
+        for line in p.stdout:
+            line = line.rstrip("\n")
+            m = re.match(r"^\s*(\d+)/(\d+)\s*$", line)
+            if m and int(m.group(1)) > 0:
+                k, total, el = int(m.group(1)), int(m.group(2)), time.monotonic() - t0
+                eta = el / k * (total - k)
+                line = f"{line}   {el / 60:.1f} min elapsed, about {eta / 60:.1f} min left"
+            print(line, flush=True)
+        rc = p.wait()
+    except KeyboardInterrupt:                  # docker got the same Ctrl+C and stops the container
+        p.wait()
+        print("\nCancelled; camera_calib.csv is unchanged.")
+        return 130
+    finally:
+        killer.cancel()
+    if rc != 0 and time.monotonic() - t0 >= timeout:
+        print(f"ERROR: calibrate did not finish within {timeout // 60} min")
+    return rc
+
+
 def cmd_calibrate(a):
     cfg = Config()
     stream, sdir = cfg.stream(a.camera), cfg.stream_dir(a.camera)
@@ -70,11 +106,14 @@ def cmd_calibrate(a):
     if not os.path.exists(CALIB_PATH):
         _write_calib({})
     cmd = ["docker", "run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
+           "-e", "PYTHONUNBUFFERED=1",
            "-v", f"{sdir}:/data:ro", "-v", f"{os.path.dirname(CALIB_PATH)}:/calib",
            cfg.get("CULL_IMAGE"), "calibrate", "/data", "--site", stream,
            "--n", str(a.n), "--workers", "2", "--out", "/calib/camera_calib.csv"]
-    rc, out, err = run(cmd, timeout=3600)
-    print(out, err, sep="\n")
+    print(f"Measuring {min(a.n, n)} randomly chosen DNG(s) with 2 workers; a Pi 4 needs about "
+          f"{max(1, round(min(a.n, n) / 60))} min or more. Progress every 20 frames; Ctrl+C is safe "
+          "(nothing is written until the end).", flush=True)
+    rc = _stream_calibrate(cmd, timeout=3600)
     if rc == 0:
         row = _calib_rows().get(stream, {})
         if row and (row.get("n_dark") in (None, "") or int(row["n_dark"]) < 5):

@@ -330,6 +330,10 @@ allsky-cleanup.timer    : active
   # 成功會顯示：Culling is now ACTIVE for allsky05abcd-01 (thr_black=...)
   ```
   夜間樣本不足時會拒絕啟用，再多等幾天重試即可。
+  - 會隨機抽 200 張 DNG 計算，Pi 4 約要 3～5 分鐘；每 20 張顯示一次進度和預估剩餘時間。
+    建議在 tmux 裡跑（遠端斷線也不會中斷）。中途 Ctrl+C 是安全的，結果要算完才會寫入。
+  - 升級前拍的舊 DNG 也能用：cull 0.2.1 起依每張 DNG 自己的白階換算到 16-bit 尺度，
+    12-bit 和 16-bit 的站用同一套門檻（見 `docs/DATA_FORMAT.md`）。
 - 已知門檻值（例如同型相機已校正過）：
   ```bash
   allsky-edge set-thr --thr 150
